@@ -24,7 +24,7 @@ export const input = {
     let s;
     try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari */ } throw e; }
     if (document.hidden) { s.getTracks().forEach((t) => t.stop()); lost = true; throw new Error('hidden'); }
-    stream = s; lost = false;
+    stream = s; lost = false; audio(); // iPhones halten den Klang beim Einschalten des Mikrofons manchmal an
     stream.getAudioTracks()[0].onended = () => { this.stopMic(); lost = true; };
     source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser(); analyser.fftSize = NoteListener.SIZE;

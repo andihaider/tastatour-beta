@@ -1,5 +1,5 @@
 // Offline-Betrieb: alles wird beim ersten Besuch gespeichert. Bei Änderungen VERSION erhöhen.
-const VERSION = 'tastatour-4cc20c42a8';
+const VERSION = 'tastatour-0009a5c80d';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['main', 'ui', 'fx', 'extra', 'concert', 'store', 'theory', 'songs', 'songs2', 'songs3', 'course', 'course2', 'gen', 'quizgen', 'train', 'game', 'import', 'draw', 'keys', 'audio', 'input', 'pitch', 'play', 'steps'].map((n) => `js/${n}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

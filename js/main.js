@@ -12,7 +12,7 @@ import { Keys } from './keys.js';
 import { snippet, fit, redraw } from './draw.js';
 import { midi, nameOf, nameP, spell, compile, write, chordTones, chordName, symText, scaleTones, rootP, QUAL, MODES, symbolStyle } from './theory.js';
 import { drawSheet } from './train.js';
-import { install, installApp, isApp, isIOS, isAndroid, metronome, lexicon, weekRecap } from './extra.js';
+import { install, installApp, isApp, inApp, isIOS, isAndroid, metronome, lexicon, weekRecap } from './extra.js';
 import { toni, track, confetti, countUp, tiles, fanfare, streakScreen } from './fx.js';
 import { icon, stars, esc, toast, sheet, hush, wake, leave, onLeave } from './ui.js';
 
@@ -442,7 +442,7 @@ function askLoad(title, neu, alt, text, go) {
 }
 // ——— Erster Start
 function welcome() {
-  app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="logo"><div class="keysbox"></div></div><div class="txt">${toni('froh', 'hop')}<h1>Tastatour</h1><p>Hallo, ich bin Toni. In ein paar Minuten spielst du dein erstes Lied.</p></div>${(isIOS || isAndroid) && !isApp() ? '<button class="tip" data-inst><strong>Leg mich zuerst auf deinen Home-Bildschirm</strong>Dann bleibt dein Fortschritt sicher. Ich zeig dir, wie.</button>' : ''}<div class="foot col"><button class="btn">Los geht’s</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>`;
+  app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="logo"><div class="keysbox"></div></div><div class="txt">${toni('froh', 'hop')}<h1>Tastatour</h1><p>Hallo, ich bin Toni. In ein paar Minuten spielst du dein erstes Lied.</p></div>${(isIOS || isAndroid) && !isApp() ? `<button class="tip" data-inst>${inApp ? `<strong>Öffne mich lieber in ${isIOS ? 'Safari' : 'Chrome'}</strong>Hier fehlt mir einiges. Ich zeig dir, wie.` : '<strong>Leg mich zuerst auf deinen Home-Bildschirm</strong>Dann bleibt dein Fortschritt sicher. Ich zeig dir, wie.'}</button>` : ''}<div class="foot col"><button class="btn">Los geht’s</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>`;
   $('#im').onchange = (e) => restore(e.target.files[0]); const tp = $('[data-inst]'); if (tp) tp.onclick = installApp;
   const k = new Keys($('.keysbox'), 60, 71, { names: false }); [60, 64, 67].forEach((m, i) => setTimeout(() => k.mark(m, i % 2 ? 'l' : 'r'), 300 + i * 220));
   $('.btn').onclick = () => { audio(); pickInput(); };
@@ -498,7 +498,7 @@ async function micTest(done) {
   let off, late;
   $('[data-back]').onclick = () => { off?.(); clearTimeout(late); input.clear(); input.stopMic(); store.d.ready ? render() : pickInput(); };
   $('[data-g]').onclick = async () => {
-    try { await input.startMic(); } catch (e) { fb.textContent = e.name === 'NotAllowedError' ? 'Das Mikrofon ist gesperrt. Erlaub es in den Browser-Einstellungen für diese Seite und versuch es noch mal.' : 'Auf diesem Gerät klappt das Mikrofon hier nicht. Du kannst auf dem Bildschirm spielen.'; return; }
+    try { await input.startMic(); } catch (e) { fb.textContent = e.name === 'NotAllowedError' ? 'Das Mikrofon ist gesperrt. Erlaub es in den Browser-Einstellungen für diese Seite und versuch es noch mal.' : e.message === 'hidden' ? 'Tipp noch einmal auf den Knopf.' : inApp ? `Im Mini-Browser dieser App klappt das Mikrofon nicht. Öffne Tastatour in ${isIOS ? 'Safari' : 'Chrome'}.` : 'Auf diesem Gerät klappt das Mikrofon hier nicht. Du kannst auf dem Bildschirm spielen.'; return; }
     $('.meter').hidden = false; $('[data-g]').remove(); $('.txt p').textContent = 'Spiel dreimal die orange Taste. Du findest sie ungefähr in der Mitte, links neben zwei schwarzen.'; $('.keysbox').hidden = false; new Keys($('.keysbox'), 53, 71, { names: false, play: false }).mark(60, 'mark', 'C');
     const nudge = () => { clearTimeout(late); late = setTimeout(() => { if (fb.isConnected && n < 3) { fb.textContent = 'Ich höre dich noch nicht gut. Dreh das Keyboard lauter oder leg das Handy näher heran.'; nudge(); } }, 8000); };
     let n = 0; const bar = $('.meter i'), h = $('.heard');

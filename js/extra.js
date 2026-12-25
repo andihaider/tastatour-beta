@@ -7,6 +7,8 @@ import { toni } from './fx.js';
 const UA = navigator.userAgent;
 export const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), isAndroid = /Android/.test(UA);
 export const isApp = () => matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+/** Mini-Browser in anderen Apps (Google-App, Instagram …): dort geht Installieren nicht und das Mikrofon oft auch nicht */
+export const inApp = /\bGSA\/|Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Pinterest\/|; wv\)/.test(UA) && !isApp();
 /** Android und Computer melden sich, wenn sie die App direkt installieren können */
 export const install = { ready: null };
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install.ready = e; });
@@ -14,13 +16,20 @@ addEventListener('appinstalled', () => { install.ready = null; });
 
 const SHARE = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3.500M8 7l4-3.500L16 7M7 10.500H5.500v10h13v-10H17"/></svg>', PLUS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/></svg>';
 export async function installApp() {
-  if (install.ready) { const p = install.ready; install.ready = null; await p.prompt(); return; }
+  if (install.ready && !inApp) { const p = install.ready; install.ready = null; await p.prompt(); return; }
+  if (inApp) {
+    const B = isIOS ? 'Safari' : 'Chrome';
+    return sheet(`<h2>Öffne mich in ${B}</h2><p class="cap">Du bist gerade im Mini-Browser einer anderen App. Dort kann ich nicht auf deinen Home-Bildschirm, und das Mikrofon klappt oft nicht.</p><ol class="how"><li><i>1</i><span><strong>Link kopieren</strong>Mit dem Knopf hier unten.</span></li><li><i>2</i><span><strong>${B} öffnen und den Link einfügen</strong>Oben oder unten in die Adresszeile.</span></li></ol><p class="cap" data-l hidden></p><button class="btn wide" data-c>Link kopieren</button>`, (d) => {
+      const c = d.querySelector('[data-c]'), url = location.origin + location.pathname;
+      c.onclick = async () => { try { await navigator.clipboard.writeText(url); c.textContent = 'Kopiert'; } catch { const l = d.querySelector('[data-l]'); l.hidden = false; l.textContent = 'Kopieren geht hier nicht. Die Adresse ist: ' + url; } };
+    });
+  }
   const steps = isIOS
-    ? [[SHARE, 'Auf „Teilen“ tippen', 'Das Quadrat mit dem Pfeil. In Safari liegt es unten, manchmal hinter den drei Punkten.'], [PLUS, '„Zum Home-Bildschirm“', 'Etwas nach unten scrollen, dann oben rechts auf „Hinzufügen“.'], [icon('key'), 'Tastatour vom Home-Bildschirm öffnen', 'Ab jetzt immer dort starten.']]
+    ? [[SHARE, 'Auf „Teilen“ tippen', 'Das Quadrat mit dem Pfeil. In Safari unten, manchmal hinter den drei Punkten. In Chrome oben rechts.'], [PLUS, '„Zum Home-Bildschirm“', 'Etwas nach unten scrollen, dann oben rechts auf „Hinzufügen“.'], [icon('key'), 'Tastatour vom Home-Bildschirm öffnen', 'Ab jetzt immer dort starten.']]
     : isAndroid
       ? [[icon('gear'), 'Browser-Menü öffnen', 'Die drei Punkte oben rechts.'], [PLUS, '„App installieren“ oder „Zum Startbildschirm“', 'Danach mit „Installieren“ bestätigen.'], [icon('key'), 'Tastatour vom Startbildschirm öffnen', 'Ab jetzt immer dort starten.']]
       : [[PLUS, 'In Chrome oder Edge: Installieren-Symbol rechts in der Adresszeile', 'In Safari am Mac: „Ablage“, dann „Zum Dock hinzufügen“.'], [icon('key'), 'Tastatour wie ein normales Programm öffnen', 'Keyboard per USB anstecken, fertig.']];
-  sheet(`<h2>Als App auf ${isIOS || isAndroid ? 'dein Handy' : 'deinen Computer'}</h2><ol class="how">${steps.map(([i, t, s]) => `<li><i>${i}</i><span><strong>${t}</strong>${s}</span></li>`).join('')}</ol>
+  sheet(`<h2>Als App auf ${isIOS || isAndroid ? 'dein Gerät' : 'deinen Computer'}</h2><ol class="how">${steps.map(([i, t, s]) => `<li><i>${i}</i><span><strong>${t}</strong>${s}</span></li>`).join('')}</ol>
     <p class="cap">Danach startet Tastatour im Vollbild und läuft auch ohne Internet, sobald du es dort einmal mit Internet geöffnet hast.${isIOS ? ' Wichtig: Die App auf dem Home-Bildschirm hat ihren eigenen Speicher. Hast du hier im Browser schon geübt, dann sichere zuerst in den Einstellungen und lade die Sicherung dort.' : ''}</p>`);
 }
 
