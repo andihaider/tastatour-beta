@@ -1,0 +1,113 @@
+// Eine Eingabe für alles: Mikrofon, USB-/Bluetooth-MIDI oder Tasten auf dem Bildschirm
+import { NoteListener } from './pitch.js';
+import { audio, now, playNote, onChime } from './audio.js';
+import { store } from './store.js';
+import { pcOf } from './theory.js';
+
+let starting = null, lost = false, stream, analyser, source, listener, buf, raf, lastTick = 0, midiAccess;
+let quietUntil = 0;           // eigene Töne der App nicht mithören
+let want = null;              // { midis, left:Set, hit, wrong, part }
+onChime((sec) => input.quiet(sec));
+const taps = new Set(), heard = new Set();
+export const input = {
+  get mode() { return store.d.settings.input; },
+  micOn: () => !!stream,
+  stream: () => stream,
+  lastActive: 0,
+  turn: 0,   // zählt jede neue Aufgabe hoch
+
+  startMic() { return stream ? Promise.resolve(true) : (starting ||= this._open().finally(() => (starting = null))); },
+  async _open() {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('mic'), { name: 'NotSupportedError' });
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* nur Safari */ }
+    const ctx = audio();
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari */ } throw e; }
+    if (document.hidden) { s.getTracks().forEach((t) => t.stop()); lost = true; throw new Error('hidden'); }
+    stream = s; lost = false;
+    stream.getAudioTracks()[0].onended = () => { this.stopMic(); lost = true; };
+    source = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser(); analyser.fftSize = NoteListener.SIZE;
+    source.connect(analyser);
+    buf = new Float32Array(NoteListener.SIZE);
+    listener = new NoteListener(ctx.sampleRate);
+    if (want) listener.expect(want.midis);
+    raf = requestAnimationFrame(tick);
+    return true;
+  },
+  stopMic() {
+    cancelAnimationFrame(raf);
+    source?.disconnect(); stream?.getTracks().forEach((t) => t.stop());
+    stream = source = analyser = listener = null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari */ }
+  },
+  async startMidi() {
+    if (!navigator.requestMIDIAccess) throw new Error('midi');
+    midiAccess ||= await navigator.requestMIDIAccess();
+    const bind = () => midiAccess.inputs.forEach((i) => (i.onmidimessage = ({ data: [s, n, v] }) => {
+      if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true);
+      else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) press(n, 'midi', false);
+    }));
+    midiAccess.onstatechange = bind; bind();
+    return midiAccess.inputs.size;
+  },
+  /** Gewählte Eingabe starten; bei Problemen bleibt die Bildschirmtastatur */
+  async ensure() {
+    try {
+      if (this.mode === 'mic') await this.startMic();
+      if (this.mode === 'midi') await this.startMidi();
+      return true;
+    } catch { return false; }
+  },
+  /** Bildschirmtaste gedrückt */
+  touch(midi) { const h = playNote(midi, { dur: 1.6 }); quietUntil = now() + 0.4; press(midi, 'touch', true); return h; },
+  quiet(sec) { quietUntil = Math.max(quietUntil, now() + sec); },
+
+  /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi) } */
+  expect(midis, cb) {
+    want = { midis, left: new Set(midis), ...cb }; this.turn++;
+    if (listener) { listener.octaveFree = !store.d.settings.strict; listener.expect(midis); }
+  },
+  expecting: () => (want ? [...want.left] : []),
+  clear() { want = null; listener?.expect([]); },
+  onTap(fn) { taps.add(fn); return () => taps.delete(fn); },
+  onHeard(fn) { heard.add(fn); return () => heard.delete(fn); },
+  /** Tippen auf die Fläche (Rhythmusübungen) */
+  tap(t = now()) { this.lastActive = now(); taps.forEach((f) => f(t, 'touch')); },
+};
+
+function press(midi, src, down) {
+  heard.forEach((f) => f({ midi, src, down, level: down ? 1 : 0 }));
+  if (!down) return;
+  input.lastActive = now();
+  taps.forEach((f) => f(now(), src));
+  if (!want) return;
+  const strict = store.d.settings.strict, w = want;
+  const m = [...w.left].find((x) => x === midi || (!strict && pcOf(x) === pcOf(midi)));
+  if (m === undefined) {
+    if (!w.midis.some((x) => pcOf(x) === pcOf(midi))) { w.left = new Set(w.midis); w.wrong?.(midi, src); }
+    return;
+  }
+  w.left.delete(m);
+  if (w.left.size) return w.part?.(m);
+  want = null; w.hit(now(), src);
+}
+
+function tick() {
+  raf = requestAnimationFrame(tick);
+  const t = now();
+  if (!analyser || t - lastTick < 0.014) return;
+  lastTick = t;
+  if (t < quietUntil) { listener.usedOnset = listener.onsetT = t; return; }
+  analyser.getFloatTimeDomainData(buf);
+  const r = listener.process(buf, t);
+  const m = r.mono && r.mono.clarity > 0.9 ? Math.round(r.mono.midi) : null;
+  heard.forEach((f) => f({ midi: m, src: 'mic', down: r.onset, level: r.rms }));
+  if (r.onset) { input.lastActive = t; taps.forEach((f) => f(t, 'mic')); }
+  if (!want) return;
+  if (r.hit) { const w = want; want = null; w.hit(r.hit.t, 'mic'); }
+  else if (r.wrong) want.wrong?.(r.wrong.midi, 'mic');
+}
+/** Mikrofon nach Sperre, Anruf oder App-Wechsel wieder einschalten. false: braucht einen Fingertipp */
+input.wakeUp = async () => { audio(); if (!lost) return true; try { await input.startMic(); lost = false; return true; } catch { return false; } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { input.stopMic(); lost = true; } });

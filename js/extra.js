@@ -1,0 +1,146 @@
+// Drumherum: Installieren, Metronom, Musiklexikon, Wochenrückblick
+import { store, dayKey, daysAgo } from './store.js';
+import { sheet, esc, icon, wake } from './ui.js';
+import { audio, click, now } from './audio.js';
+import { toni } from './fx.js';
+
+const UA = navigator.userAgent;
+export const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), isAndroid = /Android/.test(UA);
+export const isApp = () => matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+/** Android und Computer melden sich, wenn sie die App direkt installieren können */
+export const install = { ready: null };
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install.ready = e; });
+addEventListener('appinstalled', () => { install.ready = null; });
+
+const SHARE = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3.500M8 7l4-3.500L16 7M7 10.500H5.500v10h13v-10H17"/></svg>', PLUS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/></svg>';
+export async function installApp() {
+  if (install.ready) { const p = install.ready; install.ready = null; await p.prompt(); return; }
+  const steps = isIOS
+    ? [[SHARE, 'Auf „Teilen“ tippen', 'Das Quadrat mit dem Pfeil. In Safari liegt es unten, manchmal hinter den drei Punkten.'], [PLUS, '„Zum Home-Bildschirm“', 'Etwas nach unten scrollen, dann oben rechts auf „Hinzufügen“.'], [icon('key'), 'Tastatour vom Home-Bildschirm öffnen', 'Ab jetzt immer dort starten.']]
+    : isAndroid
+      ? [[icon('gear'), 'Browser-Menü öffnen', 'Die drei Punkte oben rechts.'], [PLUS, '„App installieren“ oder „Zum Startbildschirm“', 'Danach mit „Installieren“ bestätigen.'], [icon('key'), 'Tastatour vom Startbildschirm öffnen', 'Ab jetzt immer dort starten.']]
+      : [[PLUS, 'In Chrome oder Edge: Installieren-Symbol rechts in der Adresszeile', 'In Safari am Mac: „Ablage“, dann „Zum Dock hinzufügen“.'], [icon('key'), 'Tastatour wie ein normales Programm öffnen', 'Keyboard per USB anstecken, fertig.']];
+  sheet(`<h2>Als App auf ${isIOS || isAndroid ? 'dein Handy' : 'deinen Computer'}</h2><ol class="how">${steps.map(([i, t, s]) => `<li><i>${i}</i><span><strong>${t}</strong>${s}</span></li>`).join('')}</ol>
+    <p class="cap">Danach startet Tastatour im Vollbild und läuft auch ohne Internet, sobald du es dort einmal mit Internet geöffnet hast.${isIOS ? ' Wichtig: Die App auf dem Home-Bildschirm hat ihren eigenen Speicher. Hast du hier im Browser schon geübt, dann sichere zuerst in den Einstellungen und lade die Sicherung dort.' : ''}</p>`);
+}
+
+// ——— Metronom
+export function metronome() {
+  const s = (store.d.metro ||= { bpm: 80, beats: 4 }); let timer = 0, next = 0, n = 0; const taps = [];
+  const NAME = (b) => (b < 60 ? 'Largo, sehr breit' : b < 76 ? 'Adagio, ruhig' : b < 108 ? 'Andante, gehend' : b < 120 ? 'Moderato, mäßig' : b < 168 ? 'Allegro, schnell' : 'Presto, sehr schnell');
+  sheet(`<h2>Metronom</h2><div class="metro"><div class="mdots" aria-hidden="true"></div><output><b></b><span></span></output>
+    <div class="bpm"><button class="btn ghost sq" data-d="-1" aria-label="Langsamer">−</button><input type="range" min="40" max="208" aria-label="Schläge pro Minute"><button class="btn ghost sq" data-d="1" aria-label="Schneller">+</button></div>
+    <div class="seg" role="group" aria-label="Schläge pro Takt">${[2, 3, 4, 5, 6].map((x) => `<button data-b="${x}">${x}</button>`).join('')}</div></div>
+    <div class="row"><button class="btn ghost" data-tap>Mittippen</button><button class="btn" data-run>Start</button></div>`, (d) => {
+    const q = (x) => d.querySelector(x), all = (x) => [...d.querySelectorAll(x)];
+    const draw = () => { q('output b').textContent = s.bpm; q('output span').textContent = NAME(s.bpm); q('input').value = s.bpm; all('[data-b]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.b === s.beats)); if (q('.mdots').children.length !== s.beats) q('.mdots').innerHTML = '<i></i>'.repeat(s.beats); };
+    const set = (b) => { s.bpm = Math.max(40, Math.min(208, Math.round(b))); store.save(); draw(); };
+    const stop = () => { if (timer) wake(false); clearInterval(timer); timer = 0; if (q('[data-run]')) q('[data-run]').textContent = 'Start'; all('.mdots i').forEach((x) => x.classList.remove('on')); };
+    const beat = () => { if (document.hidden) return stop(); if (next < now() - .3) next = now() + .1; while (next < now() + .12) { const k = n++ % s.beats, at = next; click(at, k === 0); setTimeout(() => timer && all('.mdots i').forEach((x, i) => x.classList.toggle('on', i === k)), Math.max(0, (at - now()) * 1000)); next += 60 / s.bpm; } };
+    all('[data-d]').forEach((b) => (b.onclick = () => set(s.bpm + +b.dataset.d))); q('input').oninput = (e) => set(+e.target.value);
+    all('[data-b]').forEach((b) => (b.onclick = () => { s.beats = +b.dataset.b; n = 0; store.save(); draw(); }));
+    q('[data-run]').onclick = () => { if (timer) return stop(); audio(); wake(true); n = 0; next = now() + .1; timer = setInterval(beat, 25); beat(); q('[data-run]').textContent = 'Stopp'; };
+    q('[data-tap]').onclick = () => { const t = now(); if (taps.length && t - taps.at(-1) > 2) taps.length = 0; taps.push(t); if (taps.length > 5) taps.shift(); if (taps.length > 1) set(60 * (taps.length - 1) / (t - taps[0])); };
+    d.addEventListener('close', stop); draw();
+  });
+}
+
+// ——— Musiklexikon
+const WORDS = `Achtelnote|Dauert einen halben Schlag. Zwei Achtel füllen einen Viertelschlag.
+Akkord|Mehrere Töne zusammen, meistens drei oder mehr.
+Akzent|Ein Ton, der stärker angeschlagen wird. In den Noten ein kleiner Keil: >.
+Alberti-Bass|Ein Akkord, zerlegt in unten, oben, Mitte, oben. Typisch für Mozart.
+Allegro|Schnell und munter.
+Andante|In ruhigem, gehendem Tempo.
+Arpeggio|Die Töne eines Akkords nacheinander, wie auf einer Harfe.
+Auflösungszeichen|Hebt ein Kreuz oder ein Be wieder auf: ♮.
+Auftakt|Töne vor dem ersten vollen Takt.
+Bassschlüssel|Zeigt meistens die Noten der linken Hand. Seine zwei Punkte umschließen die Linie des F.
+Be|Macht einen Ton einen Halbton tiefer: ♭.
+Bindebogen|Verbindet Töne. Bei gleicher Höhe: einmal spielen und weiterhalten. Bei verschiedenen: gebunden spielen.
+Blues|Musikstil aus den USA, oft mit zwölf Takten und drei Akkorden.
+bpm|Schläge pro Minute. 60 heißt: ein Schlag pro Sekunde.
+Crescendo|Allmählich lauter werden.
+Da capo|Noch einmal von vorn.
+Decrescendo|Allmählich leiser werden, auch Diminuendo genannt.
+Dominante|Der Akkord auf der fünften Stufe. Er will zurück nach Hause.
+Dreiklang|Akkord aus drei Tönen: Grundton, Terz und Quinte.
+Dur|Klingt meist hell. Die Terz ist vier Halbtöne groß.
+Dynamik|Wie laut oder leise gespielt wird.
+Enharmonik|Eine Taste, zwei Namen. Fis und Ges sind dieselbe Taste.
+Fermate|Ein Bogen mit Punkt. Der Ton darf länger klingen.
+Fingersatz|Die kleinen Zahlen über den Noten. 1 ist der Daumen, 5 der kleine Finger.
+Forte|Laut: f. Sehr laut ist fortissimo: ff.
+Ganzton|Zwei Halbtöne, zum Beispiel von C nach D.
+Generalpause|Alle schweigen gleichzeitig.
+Ganze Note|Dauert vier Schläge. Ein leerer Kopf ohne Hals.
+Grundton|Der Ton, der einem Akkord oder einer Tonleiter den Namen gibt.
+Halbton|Der kleinste Schritt am Klavier: von einer Taste zur direkten Nachbarin.
+Halbe Note|Dauert zwei Schläge. Ein leerer Kopf mit Hals.
+Haltebogen|Verbindet zwei gleich hohe Noten. Du spielst nur einmal und hältst weiter.
+Hilfslinie|Kurze Linie für Noten über oder unter dem System. Das mittlere C steht auf einer.
+Intervall|Der Abstand zwischen zwei Tönen.
+Kadenz|Akkordfolge, die einen Schluss bildet, zum Beispiel I, IV, V, I.
+Kanon|Alle spielen dieselbe Melodie, aber zeitversetzt.
+Kreuz|Macht einen Ton einen Halbton höher: ♯.
+Leadsheet|Notenblatt, das nur Melodie und Akkordnamen zeigt.
+Legato|Gebunden. Ein Ton geht ohne Lücke in den nächsten über.
+Leitton|Liegt einen Halbton unter dem Grundton und zieht zu ihm hin.
+Metronom|Gibt den gleichmäßigen Schlag vor.
+Mezzo|Mittel. mf heißt mittellaut, mp mittelleise.
+Modus|Tonleiter mit eigener Farbe, zum Beispiel Dorisch oder Mixolydisch. Dorisch klingt wie Moll mit erhöhter sechster Stufe.
+Moll|Klingt meist dunkler. Die Terz ist drei Halbtöne groß.
+Oktave|Abstand von acht Tönen, also von C zum nächsten C.
+Pause|Zeichen für Stille. Auch sie hat eine genaue Länge.
+Pedal|Das rechte Pedal lässt Töne weiterklingen.
+Pentatonik|Tonleiter mit nur fünf Tönen. Auf den schwarzen Tasten liegt eine fertig da.
+Phrase|Ein musikalischer Satz, ungefähr so lang wie ein Atemzug.
+Piano|Leise: p. Sehr leise ist pianissimo: pp.
+Punktierung|Ein Punkt hinter der Note macht sie um die Hälfte länger.
+Quarte|Vier Töne Abstand, zum Beispiel von C nach F.
+Quinte|Fünf Töne Abstand, zum Beispiel von C nach G.
+Quintenzirkel|Ordnet alle Tonarten nach ihren Vorzeichen.
+Ritardando|Allmählich langsamer werden.
+Sechzehntelnote|Dauert einen Viertelschlag. Vier davon füllen einen Schlag.
+Sekunde|Zwei Töne Abstand, also direkte Nachbarn wie C und D.
+Septakkord|Dreiklang mit einer zusätzlichen Septime.
+Septime|Sieben Töne Abstand, zum Beispiel von C nach H.
+Sexte|Sechs Töne Abstand, zum Beispiel von C nach A.
+Staccato|Kurz und getrennt. In den Noten ein Punkt über oder unter der Note.
+Subdominante|Der Akkord auf der vierten Stufe.
+Swing|Achtel werden ungleich gespielt: lang, kurz, lang, kurz.
+Synkope|Betonung dort, wo man sie nicht erwartet.
+Takt|Kleine Einheit mit fester Zahl von Schlägen, getrennt durch Taktstriche.
+Taktart|Die zwei Zahlen am Anfang. 3/4 heißt: drei Viertel in jedem Takt.
+Tempo|Wie schnell ein Stück gespielt wird.
+Terz|Drei Töne Abstand, zum Beispiel von C nach E.
+Tonart|Sagt, welcher Ton das Zuhause ist und welche Töne dazugehören.
+Tonika|Der Akkord auf der ersten Stufe, das Zuhause.
+Transponieren|Ein Stück in eine andere Tonart verschieben.
+Triole|Drei gleich lange Töne in der Zeit von zwei.
+Triller|Schneller Wechsel zwischen zwei Nachbartönen.
+Tritonus|Drei Ganztöne Abstand, zum Beispiel von F nach H. Klingt sehr gespannt.
+Umkehrung|Derselbe Akkord, aber mit einem anderen Ton ganz unten.
+Viertelnote|Dauert einen Schlag. Ein voller Kopf mit Hals.
+Violinschlüssel|Zeigt meistens die Noten der rechten Hand. Er kringelt sich um die Linie des G.
+Vorzeichen|Kreuze oder Be-Zeichen am Anfang der Zeile. Sie gelten für das ganze Stück.
+Wiederholungszeichen|Doppelstrich mit zwei Punkten: Spiel den Abschnitt noch einmal.`.split('\n').map((x) => x.split('|'));
+export function lexicon() {
+  sheet(`<h2>Musiklexikon</h2><input class="find" type="search" placeholder="Wort suchen" aria-label="Wort suchen" autocomplete="off"><div class="lex"></div>`, (d) => {
+    const flat = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), l = d.querySelector('.lex'), f = d.querySelector('.find');
+    const draw = () => { const v = flat(f.value.trim()), hit = WORDS.filter(([w]) => flat(w).includes(v)), more = v.length > 2 ? WORDS.filter((w) => !hit.includes(w) && flat(w[1]).includes(v)) : []; l.innerHTML = [...hit, ...more].map(([w, t]) => `<p><strong>${w}</strong>${esc(t)}</p>`).join('') || '<p class="cap">Dazu habe ich noch nichts.</p>'; };
+    f.oninput = draw; draw();
+  });
+}
+
+// ——— Wochenrückblick, einmal pro Woche beim ersten Öffnen
+export function weekRecap() {
+  const wd = (new Date().getDay() + 6) % 7, mon = dayKey(daysAgo(wd)); if (store.d.week === mon) return;
+  const first = !store.d.week; store.d.week = mon; store.save(); if (first && !Object.keys(store.d.days).length) return;
+  const sum = (from, o) => { let a = 0, n = 0; for (let i = 0; i < 7; i++) { const v = o[dayKey(daysAgo(from + i))] || 0; a += v; n += v >= 60; } return [a, n]; };
+  const [sec, days] = sum(wd + 1, store.d.days), [old] = sum(wd + 8, store.d.days), [xp] = sum(wd + 1, store.d.xpDays), min = Math.round(sec / 60); if (min < 1) return;
+  const diff = min - Math.round(old / 60), bars = Array.from({ length: 7 }, (_, i) => (store.d.days[dayKey(daysAgo(wd + 7 - i))] || 0) / 60), top = Math.max(1, ...bars);
+  sheet(`<div class="recap">${toni(days >= 4 ? 'jubel' : 'froh', 'hop')}<h2>Deine letzte Woche</h2><div class="wk" aria-hidden="true">${bars.map((b, i) => `<div><b style="height:${b / top * 100}%"></b><span>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}</span></div>`).join('')}</div>
+    <dl><div><dd>${min}</dd><dt>Minuten</dt></div><div><dd>${days}</dd><dt>${days === 1 ? 'Übetag' : 'Übetage'}</dt></div><div><dd>${xp}</dd><dt>Punkte</dt></div></dl>
+    <p>${old && diff > 0 ? `${diff === 1 ? 'Das ist eine Minute' : `Das sind ${diff} Minuten`} mehr als in der Woche davor.` : days >= 5 ? 'So regelmäßig wird man wirklich gut.' : days >= 3 ? 'Drei Tage oder mehr: Genau so bleibt es hängen.' : 'Lieber fünfmal zehn Minuten als einmal eine Stunde. Diese Woche klappt es.'}</p></div><div class="foot fin-s"><button class="btn" data-ok>Auf in die neue Woche</button></div>`, (d, close) => (d.querySelector('[data-ok]').onclick = close));
+}
