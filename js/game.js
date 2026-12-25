@@ -98,6 +98,7 @@ const QUESTS = {
   xp: { t: '80 Punkte sammeln', n: 80, v: () => store.d.xpDays[dayKey()] || 0 }, min: { t: 'Dein Tagesziel schaffen', n: 1, v: () => (minutesOn(new Date()) >= store.d.settings.goal ? 1 : 0) },
   song: { t: 'Ein Lied im Takt, 80 % getroffen', n: 1, v: () => Q('song'), ok: () => lessonDone('cde') }, clean: { t: 'Ein Durchgang ganz ohne Fehler', n: 1, v: () => Q('clean') },
   skill: { t: 'Zwei Runden bei den Fähigkeiten', n: 2, v: () => Q('skill'), ok: () => lessonDone('fg') }, spot: { t: 'Eine schwere Stelle reparieren', n: 1, v: () => Q('spot'), ok: () => (store.d.spots || []).length > 0 },
+  jagd: { t: '15 Noten bei der Notenjagd fangen', n: 15, v: () => Q('jagd'), ok: () => lessonDone('lesen5') },
   read: { t: '15 Noten richtig lesen', n: 15, v: () => Q('read'), ok: () => lessonDone('lesen5') }, lesson: { t: 'Eine neue Lektion schaffen', n: 1, v: () => Q('lesson'), ok: () => !!nextLesson() },
 };
 export function quests() {

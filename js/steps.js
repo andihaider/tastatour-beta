@@ -1,13 +1,13 @@
 // Lektionsschritte und Trainer
-import { midi, nameOf, spell, pcOf, compile, eventsOf, chordTones, scaleTones, write, keyName } from './theory.js';
-import { snippet, drawScore, fit, COL } from './draw.js';
+import { midi, nameOf, nameP, spell, pcOf, compile, eventsOf, chordTones, scaleTones, write, keyName } from './theory.js';
+import { snippet, drawScore, fit, COL, redraw, headWidth, xScale } from './draw.js';
 import { Keys } from './keys.js';
 import { Player } from './play.js';
 import { input } from './input.js';
 import { songById } from './songs.js';
 import { now, click, playNote, stopAll, chime, warm } from './audio.js';
 import { store, rateNote, strength, bump, dayKey, daysAgo } from './store.js';
-import { icon, stars, esc, speak, hush } from './ui.js';
+import { icon, stars, esc, speak, hush, sheet } from './ui.js';
 import { more } from './train.js';
 import { answer, praiseWord, toni, tiles, countUp, confetti, fanfare } from './fx.js';
 
@@ -246,6 +246,28 @@ function remember(song, hands, spot, fixed) {
 /** Gemerkte Stelle aus dem Tagesplan */
 export async function spotStep(root, k, ctx) { const song = songById(k.id); await intro(root, { kick: 'Schwere Stelle auffrischen', title: song.title, text: `Takt ${k.a + 1}${k.b > k.a ? ` und ${k.b + 1} haben` : ' hat'} neulich gehakt. Dreimal sauber, dann sitzt sie.`, cta: 'In die Werkstatt' }); const ok = await repair(root, { song, hands: k.hands, view: 'help' }, ctx, [k.a, k.b]); remember(song, k.hands, [k.a, k.b], ok); return { score: ok ? 1 : .5 }; }
 
+/** Fehler im Notenbild: welche Töne saßen, was stattdessen kam, was zu früh oder zu spät war */
+export function review(r, fix) {
+  const c = compile(r.song), two = r.hands === 'b', v = c.voices[0].bars, evs = r.notes, badBars = [...new Set(evs.filter((e) => !e.clean || Math.abs(e.off || 0) > .1).map((e) => e.bar))]; if (!badBars.length) return;
+  const small = Math.min(...c.notes.map((n) => n.dur)), wide = Math.max(1, Math.min(2, Math.floor((Math.min(innerWidth, 560) - 110) / (c.barBeats * (small < .45 ? 56 : 34)))));
+  // Fehlertakte zu Seiten zusammenfassen
+  const pages = []; for (const b of badBars) { const l = pages.at(-1); if (!l || b > l[1]) pages.push([b, Math.min(r.to, b + wide - 1)]); }
+  let p = 0; sheet(`<h2></h2><div class="card rev"><canvas></canvas></div><ul class="revl"></ul><p class="cap key"><b class="g"></b> gleich richtig <b class="o"></b> gehakt</p><div class="row pg"><button class="btn ghost sq" data-l aria-label="Vorige Stelle">${icon('back')}</button><button class="btn ghost" data-h>Anhören</button><button class="btn ghost sq" data-r aria-label="Nächste Stelle">${icon('next')}</button></div>${fix ? '<div class="row"><button class="btn" data-f>Diese Stelle üben</button></div>' : ''}`, (d, close) => {
+    const q = (x) => d.querySelector(x), state = new Map(); evs.forEach((e) => e.notes.forEach((n) => state.set(n.hand + n.t + '/' + n.midi, e.clean ? COL.ok : '#c0561d')));
+    const draw = () => {
+      const [a, b] = pages[p], name = a === b ? `Takt ${a + 1}` : `Takt ${a + 1} und ${b + 1}`; q('h2').textContent = name; q('[data-l]').disabled = !p; q('[data-r]').disabled = p === pages.length - 1;
+      redraw(q('canvas'), () => { const { ctx, w, h } = fit(q('canvas')), sp = two ? Math.min(9.5, h / 25) : Math.min(11.5, h / 14), key = r.song.key || 0, x0 = headWidth(sp, key) + sp * 2.2, st = v[a].start, end = v[b].start + v[b].len, px = (w - x0 - 8) / Math.max(end - st, c.barBeats * .7), o = { hands: r.hands, names: false, fingers: false, pos: st, px, x0, key, only: [a, b], plain: true, state: (n) => state.get(n.hand + n.t + '/' + n.midi) };
+        drawScore(ctx, w, h, c, o); const X = xScale(c, o, sp); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = '800 13px ui-rounded, system-ui, sans-serif';
+        for (const e of evs) if (e.bar >= a && e.bar <= b && (!e.ok || Math.abs(e.off || 0) > .1)) { ctx.fillStyle = '#a3481a'; ctx.fillText(!e.ok ? '×' : e.off < 0 ? 'früh' : 'spät', Math.min(w - 16, X(e.t)), 13); } });
+      const lab = (e) => [...new Set(e.notes.map((n) => nameP(n.p)))].join(' + '), L = evs.filter((e) => e.bar >= a && e.bar <= b && (!e.clean || Math.abs(e.off || 0) > .1)).map((e) => (e.slip !== null && nameOf(e.slip) !== lab(e) ? `Statt ${lab(e)} kam ${nameOf(e.slip)}.` : !e.ok ? `${lab(e)} hat gefehlt.` : !e.clean ? `${lab(e)} saß erst beim zweiten Versuch.` : `${lab(e)} kam etwas zu ${e.off < 0 ? 'früh' : 'spät'}.`));
+      const uniq = [...new Set(L)]; q('.revl').innerHTML = uniq.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('') + (uniq.length > 4 ? `<li>Und ${uniq.length - 4} weitere.</li>` : '');
+    };
+    q('[data-l]').onclick = () => { p--; stopAll(); draw(); }; q('[data-r]').onclick = () => { p++; stopAll(); draw(); };
+    q('[data-h]').onclick = () => { stopAll(); const [a, b] = pages[p], t0 = now() + .12, s = 60 / (r.song.bpm * Math.min(.8, r.speed || 1)); c.notes.filter((n) => n.bar >= a && n.bar <= b && !n.tied && (two || n.hand === r.hands)).forEach((n) => playNote(n.midi, { t: t0 + (n.t - v[a].start) * s, dur: (n.full || n.dur) * s * .95, vel: .6 })); };
+    const f = q('[data-f]'); if (f) f.onclick = () => { close(); fix(pages[p]); }; d.addEventListener('close', stopAll); requestAnimationFrame(draw);
+  });
+}
+
 /** Spielen, Ergebnis zeigen, schwierige Stellen anbieten. Liefert { score, result } */
 export function practise(root, o, ctx) {
   return new Promise((done) => {
@@ -257,7 +279,7 @@ export function practise(root, o, ctx) {
       const up = !o.flow || r.acc < .9 ? null : r.mode === 'wait' ? ['Jetzt im Takt', { mode: 'tempo', speed: .7 }] : r.speed < .99 ? ['Etwas schneller', { mode: 'tempo', speed: Math.min(1, r.speed + .1) }] : null;
       if (hard) remember(o.song, r.hands, spot, false);
       const off = r.mode === 'tempo' && r.hits > 4 ? (r.offset > .07 ? 'Du bist etwas hinter dem Klick. Hör beim Spielen auf ihn.' : r.offset < -.07 ? 'Du bist dem Klick etwas voraus. Atme und warte auf ihn.' : 'Dein Timing sitzt.') : '';
-      const brief = o.brief && r.acc >= .85;
+      const brief = o.brief && r.acc >= .85, look = r.acc >= .1 && r.notes?.some((e) => !e.clean || Math.abs(e.off || 0) > .1);
       if (r.acc >= .999) bump('clean'); if (r.mode === 'tempo' && r.acc >= .8) bump('song');
       if (brief) {
         const f = document.createElement('div'); f.className = 'foot verdict good over'; f.innerHTML = `<p class="why"><strong>${praise(pct)}</strong>${r.mode === 'wait' ? `${pct} % auf Anhieb richtig` : `${r.hits} von ${r.total} Tönen im Takt`}${r.best > 4 ? `, ${r.best} in Folge` : ''}</p><div class="row"><button class="btn ghost" data-a>Noch mal</button><button class="btn" data-n>Weiter</button></div>`;
@@ -265,11 +287,12 @@ export function practise(root, o, ctx) {
       }
       root.className = 'step result';
       root.innerHTML = `<div class="txt big mid">${toni(r.acc >= .8 ? 'jubel' : r.acc >= .4 ? 'froh' : 'denkt', 'hop')}${saved?.stars !== undefined ? stars(saved.stars, saved.gain) : ''}<h2>${praise(pct)}</h2>${off ? `<p>${off}</p>` : ''}${saved?.next ? `<p class="nxt">${saved.next}</p>` : ''}${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ...(r.best > 2 ? [['Beste Serie', r.best, '', 'r']] : []), ...(saved?.points ? [['Punkte', saved.points, '', 'y']] : [])])}
-        ${errs.length > 1 ? `<div class="bars" role="img" aria-label="Fehler pro Takt: ${errs.map((e, i) => (e ? `Takt ${r.from + i + 1}: ${e}` : '')).filter(Boolean).join(', ') || 'keine'}">${errs.map((e, i) => `<i class="${e ? (e > 1 ? 'bad' : 'half') : 'ok'}"><span>${r.from + i + 1}</span></i>`).join('')}</div>` : ''}</div>
+        ${errs.length > 1 ? `<div class="bars" role="img" aria-label="Fehler pro Takt: ${errs.map((e, i) => (e ? `Takt ${r.from + i + 1}: ${e}` : '')).filter(Boolean).join(', ') || 'keine'}">${errs.map((e, i) => `<i class="${e ? (e > 1 ? 'bad' : 'half') : 'ok'}"><span>${r.from + i + 1}</span></i>`).join('')}</div>` : ''}${look ? '<button class="link" data-v>Wo hat es gehakt?</button>' : ''}</div>
         <div class="foot col">${hard && !slowly && r.acc < .85 ? '<button class="btn" data-h>Schwere Stelle reparieren</button>' : slowly ? `<button class="btn" data-s>${r.speed > .55 ? 'Langsamer versuchen' : 'In Ruhe üben'}</button>` : up ? `<button class="btn" data-u>${up[0]}</button>` : ''}<div class="row"><button class="btn ghost" data-a>Noch mal</button><button class="btn ${(hard && r.acc < .85) || slowly || up ? 'ghost' : ''}" data-n>${o.flow ? 'Fertig' : 'Weiter'}</button></div>${hard && r.acc >= .85 ? '<button class="link" data-h>Schwere Stelle üben</button>' : ''}</div>`;
       countUp(root); if (r.acc >= .8) { fanfare(r.acc >= .95 ? 3 : 2); if (r.acc >= .95 || saved?.gain) confetti(root.parentElement, 60); }
       const q = (k, f) => { const b = root.querySelector(`[data-${k}]`); if (b) b.onclick = f; };
-      q('h', async () => { const ok = await repair(root, { ...o, mode: undefined, view: o.view === 'blind' ? 'sheet' : o.view }, ctx, spot); if (!root.isConnected) return; if (ok) remember(o.song, r.hands, spot, true); start(last); });
+      const fix = async (at) => { stopAll(); const ok = await repair(root, { ...o, mode: undefined, view: o.view === 'blind' ? 'sheet' : o.view }, ctx, at); if (!root.isConnected) return; if (ok) remember(o.song, r.hands, at, true); start(last); };
+      q('h', () => fix(spot)); q('v', () => review(r, fix));
       q('u', () => start(up[1]));
       q('s', () => start(r.speed > .55 ? { speed: Math.max(.4, r.speed * .75) } : { mode: 'wait' }));
       q('a', () => start({ mode: r.mode, speed: r.speed })); q('n', () => done({ score: best, result: full }));

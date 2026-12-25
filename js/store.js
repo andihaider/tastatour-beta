@@ -1,11 +1,16 @@
 // Fortschritt – liegt nur auf diesem Gerät
-const KEY = 'tastatour', OWN = 'tastatour-noten';
+// Mehrere Spieler auf einem Gerät: Jeder hat seinen eigenen Stand. Der erste heißt „a“ und nutzt die alten Namen ohne Anhang
+const LIST = 'tastatour-spieler', readList = () => { try { const o = JSON.parse(localStorage.getItem(LIST)); return o && Array.isArray(o.l) && o.l.length && o.l.every((x) => typeof x === 'string') ? { at: o.l.includes(o.at) ? o.at : o.l[0], l: o.l } : null; } catch { return null; } };
+let list = readList() || { at: 'a', l: ['a'] };
+const ME = list.at, end = (id) => (id === 'a' ? '' : '.' + id), KEY = 'tastatour' + end(ME), OWN = 'tastatour-noten' + end(ME);
 const fresh = () => ({
   v: 1, name: '', ready: false,
-  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', band: 'auto', sound: 'fluegel', symbols: 'de', small: false },
+  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', band: 'auto', sound: 'fluegel', symbols: 'de', small: false, tune: 0 },
+  hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
   passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null,
 });
+const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/;
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** Gespeichertes übernehmen, aber nur Felder mit passender Form. Ein kaputtes Feld legt so nie die App lahm */
 const merge = (raw) => {
@@ -14,7 +19,8 @@ const merge = (raw) => {
   if (o.plan && !Array.isArray(o.plan.items)) o.plan = null; if (o.quest && !plain(o.quest)) o.quest = null; if (o.did && !plain(o.did.n)) delete o.did;
   o.settings = { ...f.settings }; for (const k in raw?.settings || {}) if (!(k in f.settings) || same(f.settings[k], raw.settings[k])) o.settings[k] = raw.settings[k];
   for (const k of ['lessons', 'songs', 'notes', 'skills']) for (const x in o[k]) if (!plain(o[k][x])) delete o[k][x];
-  for (const k of ['days', 'xpDays']) for (const x in o[k]) if (!Number.isFinite(o[k][x])) delete o[k][x];
+  for (const k of ['days', 'xpDays', 'hunt']) for (const x in o[k]) if (!Number.isFinite(o[k][x]) || (k !== 'hunt' && !DAY.test(x))) delete o[k][x];
+  if (o.saved && !DAY.test(o.saved)) delete o.saved;
   return o;
 };
 let data;
@@ -27,14 +33,14 @@ const idb = !!globalThis.indexedDB, wait = (ms) => new Promise((r) => setTimeout
 let dbp, copyT = 0, stale = false;
 const db = () => (dbp ||= new Promise((ok, no) => { const r = indexedDB.open('tastatour-kopie', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
 const tx = async (mode, f) => { const s = (await db()).transaction('s', mode).objectStore('s'), r = f(s); return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
-const copy = () => { clearTimeout(copyT); copyT = 0; return data.ready && !stale && idb ? tx('readwrite', (s) => s.put(JSON.stringify(data), 'stand')).catch(() => {}) : null; };
+const copy = () => { clearTimeout(copyT); copyT = 0; return data.ready && !stale && idb ? tx('readwrite', (s) => s.put(JSON.stringify(data), 'stand' + end(ME))).catch(() => {}) : null; };
 const later = () => { if (idb && !stale) copyT ||= setTimeout(copy, 4000); };
 const fetchCopy = async (key, ms) => { try { const raw = JSON.parse(await Promise.race([tx('readonly', (s) => s.get(key)), wait(ms)])); return raw?.v === 1 && raw.ready ? raw : null; } catch { return null; } };
 globalThis.document?.addEventListener('visibilitychange', () => document.hidden && copyT && copy());
 // Ein anderes Fenster hat gespeichert oder gelöscht: Dieses hier schreibt ab jetzt nichts mehr
 globalThis.addEventListener?.('storage', (e) => { if (e.key !== KEY && e.key !== null) return; stale = true; clearTimeout(copyT); copyT = 0; store.other?.(); });
 
-const count = (d) => ({ name: typeof d.name === 'string' ? d.name : '', xp: +d.xp || 0, lessons: Object.keys(d.lessons || {}).length, day: Object.keys(d.days || {}).sort().at(-1) || '' });
+const count = (d) => ({ name: typeof d.name === 'string' ? d.name : '', xp: +d.xp || 0, lessons: Object.keys(d.lessons || {}).length, day: Object.keys(d.days || {}).filter((x) => DAY.test(x)).sort().at(-1) || '' });
 const put = () => { localStorage.setItem(KEY, JSON.stringify({ ...data, own: undefined })); };
 export const store = {
   get d() { return data; },
@@ -43,7 +49,11 @@ export const store = {
   full: null, // wird gerufen, wenn der Speicher voll ist
   other: null, // wird gerufen, wenn ein anderes Fenster übernommen hat
   /** Beim Start: die Zweitkopie nehmen, wenn sie neuer ist oder der erste Speicher leer */
-  async rescue() { if (!idb) return data.ready; const c = await fetchCopy('stand', data.ready ? 600 : 1500); if (c && (!data.ready || (c.at || 0) > (data.at || 0))) { data = merge(c); try { put(); } catch { /* voll: weiter mit der Kopie */ } this.saveOwn(); } return data.ready; },
+  async rescue() {
+    if (!idb) return data.ready;
+    // Erster Speicher leer: Auch die Liste der Spieler steckt in der Zweitkopie
+    if (!data.ready && !readList()) { try { const o = JSON.parse(await Promise.race([tx('readonly', (s) => s.get('spieler')), wait(1500)])); if (Array.isArray(o?.l) && o.l.length > 1) { localStorage.setItem(LIST, JSON.stringify(o)); if (readList()) { location.reload(); return new Promise(() => {}); } } } catch { /* keine Liste */ } }
+    const c = await fetchCopy('stand' + end(ME), data.ready ? 600 : 1500); if (c && (!data.ready || (c.at || 0) > (data.at || 0))) { data = merge(c); try { put(); } catch { /* voll: weiter mit der Kopie */ } this.saveOwn(); } return data.ready; },
   save() { if (stale) return false; data.at = Date.now(); later(); try { put(); return true; } catch { if (!warned) { warned = true; this.full?.(); } return false; } },
   saveOwn() { if (stale) return false; later(); try { localStorage.setItem(OWN, JSON.stringify(data.own)); return true; } catch { return false; } },
   export: () => JSON.stringify(data),
@@ -55,13 +65,40 @@ export const store = {
   },
   /** Sicherung übernehmen. Der bisherige Stand bleibt als „vorher“ liegen. Bei vollem Speicher ändert sich nichts */
   async import(raw) {
-    const old = data; if (idb && old.ready) await Promise.race([tx('readwrite', (s) => s.put(JSON.stringify(old), 'vorher')), wait(1500)]).catch(() => {});
+    const old = data; if (idb && old.ready) await Promise.race([tx('readwrite', (s) => s.put(JSON.stringify(old), 'vorher' + end(ME))), wait(1500)]).catch(() => {});
     data = merge(raw); data.ready = true; data.at = Date.now();
     try { put(); localStorage.setItem(OWN, JSON.stringify(data.own)); } catch { data = old; try { put(); localStorage.setItem(OWN, JSON.stringify(old.own)); } catch { /* war vorher schon voll */ } throw new Error('voll'); }
     await copy();
   },
-  before: () => (idb ? fetchCopy('vorher', 800) : Promise.resolve(null)),
-  async reset() { clearTimeout(copyT); copyT = 0; data = fresh(); data.at = Date.now(); this.saveOwn(); this.save(); clearTimeout(copyT); copyT = 0; if (idb) await tx('readwrite', (s) => s.clear()).catch(() => {}); },
+  before: () => (idb ? fetchCopy('vorher' + end(ME), 800) : Promise.resolve(null)),
+  async reset() { clearTimeout(copyT); copyT = 0; data = fresh(); data.at = Date.now(); this.saveOwn(); this.save(); clearTimeout(copyT); copyT = 0; if (idb) for (const k of ['stand', 'vorher']) await tx('readwrite', (s) => s.delete(k + end(ME))).catch(() => {}); },
+  // ——— Spieler
+  me: ME,
+  /** Alle Spieler auf diesem Gerät: [{ id, name, xp, lessons, theme, me }] */
+  async players() {
+    const out = [];
+    for (const id of list.l) { let d = id === ME ? data : null; if (!d) { try { d = JSON.parse(localStorage.getItem('tastatour' + end(id))); } catch { /* beschädigt */ } if (!plain(d) || !d.ready) d = idb ? await fetchCopy('stand' + end(id), 600) : null; } if (d?.ready) out.push({ id, ...count(d), theme: d.settings?.theme, me: id === ME }); }
+    return out;
+  },
+  get many() { return list.l.length > 1; },
+  /** Liste ändern. Immer vom gespeicherten Stand aus: Ein anderes Fenster kann inzwischen jemanden angelegt haben */
+  async _list(f, at) { const x = f((readList() || list).l), l = { at: at ?? x[0], l: x }; localStorage.setItem(LIST, JSON.stringify(l)); list = l; if (idb) await tx('readwrite', (s) => s.put(JSON.stringify(l), 'spieler')).catch(() => {}); },
+  /** Zu einem anderen Spieler wechseln, ohne id: neuen anlegen. Lädt die App neu */
+  async play(id) {
+    if (id === ME) return; await copy(); let made = null;
+    if (!id) {
+      id = Date.now().toString(36); const n = fresh(), s = data.settings; n.settings.input = s.input; n.settings.lag = s.lag; n.settings.tune = s.tune; // gleiches Gerät, gleiches Klavier
+      made = 'tastatour' + end(id); localStorage.setItem(made, JSON.stringify(n));
+    }
+    try { await this._list((l) => [...new Set([...l.filter((x) => x !== ME || data.ready), id])], id); } catch (e) { if (made) localStorage.removeItem(made); throw e; }
+    stale = true; picked(id); location.reload();
+  },
+  /** Diesen Spieler ganz entfernen. Nur, wenn es noch andere gibt */
+  async leave() { const rest = (l) => l.filter((x) => x !== ME); if (!rest((readList() || list).l).length) return; await this.reset(); stale = true; clearTimeout(copyT); copyT = 0; localStorage.removeItem(KEY); localStorage.removeItem(OWN); await this._list(rest); picked(null); location.reload(); },
+  /** Wurde in diesem Fenster schon gewählt, wer spielt? */
+  get chosen() { try { return sessionStorage.getItem('wer') === ME; } catch { return false; } },
+  choose() { picked(ME); },
+
 };
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -113,6 +150,8 @@ export const BADGES = [
   { id: 'rund', pic: 'target', title: 'Rundum', text: 'Alle Fähigkeiten auf Stufe 4', test: (d) => ['blatt', 'technik', 'harmonie', 'gehoer', 'rhythmus', 'frei'].every((k) => (d.skills[k]?.best || 0) >= 4) },
   { id: 'repair', pic: 'wrench', title: 'Werkstatt', text: '10 schwere Stellen repariert', test: (d) => (d.repaired || 0) >= 10 },
   { id: 'takes', pic: 'mic', title: 'Bühnenreif', text: 'Drei Aufnahmen im Konzert', test: (d) => (d.takes || 0) >= 3 },
+  { id: 'gig', pic: 'star', title: 'Vorhang auf', text: 'Ein Konzert mit drei Stücken', test: (d) => (d.gigs || 0) >= 1 },
+  { id: 'jagd', pic: 'eye', title: 'Notenfänger', text: '30 Noten in einer Notenjagd', test: (d) => Object.values(d.hunt).some((n) => n >= 30) },
   { id: 'monat', pic: 'flame', title: 'Eiserner Wille', text: '30 Übetage in Serie', test: () => streak() >= 30 },
 ];
 /** Neu verdiente Abzeichen */

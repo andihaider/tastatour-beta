@@ -114,3 +114,11 @@ export function ding(ok, n = 1) {
   const S = [72, 74, 76, 79, 81, 84, 86, 88, 91], i = Math.min(n - 1, 5), t = now(); hushMic?.(.35);
   (ok ? [S[i], S[i + 2]] : [57, 53]).forEach((m, k) => playNote(m, { t: t + k * .08, dur: ok ? .16 : .2, vel: ok ? .32 : .3 }));
 }
+
+/** Applaus aus vielen kleinen Klatschern, leise genug fürs Wohnzimmer */
+export function clap(sec = 2) {
+  const ctx = audio(), len = Math.round(sec * ctx.sampleRate), b = ctx.createBuffer(2, len, ctx.sampleRate), n = Math.round(sec * 70), one = Math.round(.028 * ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) { const p = Math.random(), at = Math.floor(p * (len - one)), v = (.25 + Math.random() * .75) * Math.min(1, p * 8, (1 - p) * 2.5); let y = 0; for (let k = 0; k < one; k++) { y += ((Math.random() * 2 - 1) - y) * .45; d[at + k] += y * v * Math.exp(-k / one * 5); } } }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = .28; s.connect(g).connect(ctx.destination); s.start(); hushMic?.(sec + .1);
+  const h = { stop: () => { try { g.gain.setTargetAtTime(0, ctx.currentTime, .05); s.stop(ctx.currentTime + .3); } catch { /* schon aus */ } } }; active.add(h); s.onended = () => active.delete(h);
+}

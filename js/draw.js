@@ -181,7 +181,7 @@ export function drawScore(ctx, w, h, c, v) {
       }
       ctx.globalAlpha = 1;
     }
-    for (const r of c.rests) if (r.hand === q && (!v.only || (r.bar >= v.only[0] && r.bar <= v.only[1]))) drawRest(ctx, r, X, base[q], sp, c.barBeats, w, v);
+    for (const r of c.rests) if (r.hand === q && (!v.only || (r.bar >= v.only[0] && r.bar <= v.only[1]))) drawRest(ctx, r, X, base[q], sp, c.barBeats, w, v, c.meter[1] === 8);
   }
   if (v.chords) { ctx.font = `800 ${Math.max(16, sp * 1.7)}px ${FONT}`; ctx.fillStyle = COL.l; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; for (const k of v.chords) { const x = X(k.t); if (x > left - 60 && x < w + 40 && (!v.only || (k.t >= c.voices[0].bars[v.only[0]].start - 1e-6 && k.t < c.voices[0].bars[v.only[1]].start + c.voices[0].bars[v.only[1]].len - 1e-6))) ctx.fillText(symText(k.n), x - 6, sp * 1.3); } }
   // Lautstärke zwischen den Systemen bzw. darunter
@@ -228,7 +228,7 @@ function accidental(ctx, x, y, sp, acc, col) {
   }
   ctx.restore();
 }
-function drawRest(ctx, r, X, base, sp, barBeats, w, v) {
+function drawRest(ctx, r, X, base, sp, barBeats, w, v, eight) {
   const one = (t, d, x = X(t)) => {
     if (x < -30 || x > w + 30) return;
     ctx.fillStyle = COL.ink; ctx.strokeStyle = COL.ink;
@@ -240,7 +240,7 @@ function drawRest(ctx, r, X, base, sp, barBeats, w, v) {
   ctx.globalAlpha = v.from !== undefined && (r.bar < v.from || r.bar > v.to) ? .25 : .75;
   if (r.dur === barBeats) one(r.t, 4, X(r.t + r.dur / 2) - v.px * .3);
   else if (r.dur < .5) one(r.t, r.dur);
-  else { let t = r.t, d = r.dur; for (const p of (r.t % 1 ? [.5, .25, 2, 1, .5, .25] : [2, 1, .5, .25])) while (d >= p - 1e-6) { one(t, p); t += p; d -= p; if (r.t % 1 && p < 1) break; } }
+  else { let t = r.t, d = r.dur; while (d > .2) { const f = Math.round((t % 1) * 4) % 4, max = eight ? 1.5 - Math.round((t % 1.5) * 4) / 4 : f % 2 ? .25 : f ? .5 : 4, p = [2, 1, .5, .25].find((x) => x <= max && x <= d + 1e-6); if (!p) break; one(t, p); t += p; d -= p; } } // erst auf den Schlag auffüllen, dann große Werte
   ctx.globalAlpha = 1;
 }
 

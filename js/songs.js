@@ -2,6 +2,7 @@
 // Schreibweise: Ton:Dauer'Finger, Dauer in Vierteln (Standard 1 bzw. unit), r = Pause, | = Taktstrich
 import { SONGS2 } from './songs2.js';
 import { SONGS3 } from './songs3.js';
+import { SONGS4 } from './songs4.js';
 import { store } from './store.js';
 const twice = (s) => `${s} | ${s}`;
 
@@ -137,7 +138,7 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen
 const SHAPE = { 'c3+e3+g3': 'C', 'b2+d3+g3': 'G', 'c3+e3+a3': 'Am', 'c3+f3+a3': 'F' };
@@ -153,3 +154,14 @@ function inflate(o) {
   return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars[bars.length - 1].start + bars[bars.length - 1].len, voices: [{ bars, notes, rests: [] }] };
 }
 export const songById = (id) => SONGS.find((s) => s.id === id) || ETUDES.find((s) => s.id === id) || own().find((s) => s.id === id);
+
+// ——— Suchen und Filtern
+const XMAS = new Set('jingle1 weihnachtsmann jingle kinderlein stille tannenbaum wewish deckhalls joy godrest glocken alle schneefl munter leise kling froehliche'.split(' '));
+export const isXmas = (s) => XMAS.has(s.id);
+export const TAGS = [['stufe', 'Meine Stufe'], ['xmas', 'Weihnachten'], ['klassik', 'Klassik'], ['volk', 'Volks- und Kinderlieder'], ['neu', 'Von Tastatour'], ['sterne', 'Schon gespielt'], ['leer', 'Noch neu']];
+const FOLK = { test: (by) => /lied|weise|spiritual|traditional|shanty|foster|pierpont|folk|hill|poulton|schulz|gruber|mason|silcher|ebel|enslin/i.test(by) };
+/** Gehört ein Lied zu dieser Schublade? Stufe und Sterne prüft der Bildschirm selbst */
+export const inTag = (s, t) => (t === 'xmas' ? isXmas(s) : t === 'neu' ? /^tastatour|^technik/i.test(s.by) : t === 'volk' ? !/^tastatour|^technik/i.test(s.by) && FOLK.test(s.by) : t === 'klassik' ? !/^tastatour|^technik/i.test(s.by) && !FOLK.test(s.by) : true);
+const flat = (s) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+/** Suche in Titel und Komponist, Umlaute und Satzzeichen egal */
+export const findSongs = (q, l = SONGS) => { const w = flat(q).split(' ').filter(Boolean); return l.filter((s) => { const t = flat(`${s.title} ${s.by}`); return w.every((x) => t.includes(x)); }); };

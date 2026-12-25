@@ -8,6 +8,7 @@ let starting = null, lost = false, stream, analyser, source, listener, buf, raf,
 let quietUntil = 0;           // eigene Töne der App nicht mithören
 let want = null;              // { midis, left:Set, hit, wrong, part }
 onChime((sec) => input.quiet(sec));
+let offs = [];                // Abstand der letzten klaren Töne zur reinen Stimmung, in Cent
 const taps = new Set(), heard = new Set();
 export const input = {
   get mode() { return store.d.settings.input; },
@@ -30,7 +31,7 @@ export const input = {
     analyser = ctx.createAnalyser(); analyser.fftSize = NoteListener.SIZE;
     source.connect(analyser);
     buf = new Float32Array(NoteListener.SIZE);
-    listener = new NoteListener(ctx.sampleRate);
+    listener = new NoteListener(ctx.sampleRate, store.d.settings.tune);
     if (want) listener.expect(want.midis);
     raf = requestAnimationFrame(tick);
     return true;
@@ -105,8 +106,16 @@ function tick() {
   heard.forEach((f) => f({ midi: m, src: 'mic', down: r.onset, level: r.rms }));
   if (r.onset) { input.lastActive = t; taps.forEach((f) => f(t, 'mic')); }
   if (!want) return;
+  if (r.hit && r.hit.off !== null) learn(r.hit.off);
   if (r.hit) { const w = want; want = null; w.hit(r.hit.t, 'mic'); }
   else if (r.wrong) want.wrong?.(r.wrong.midi, 'mic');
+}
+/** Verstimmte Klaviere: Liegen mehrere Töne gleich weit daneben, stellt sich die Erkennung darauf ein */
+function learn(off) {
+  offs.push(off); if (offs.length > 7) offs.shift(); if (offs.length < 3) return;
+  const s = [...offs].sort((a, b) => a - b), mid = s[s.length >> 1], c = Math.abs(mid) < 8 ? 0 : Math.max(-40, Math.min(40, Math.round(mid)));
+  if (s[s.length - 1] - s[0] > 22 || Math.abs(c - listener.cents) < 6) return;
+  store.d.settings.tune = c; store.save(); listener.tune(c);
 }
 /** Mikrofon nach Sperre, Anruf oder App-Wechsel wieder einschalten. false: braucht einen Fingertipp */
 input.wakeUp = async () => { audio(); if (!lost) return true; try { await input.startMic(); lost = false; return true; } catch { return false; } };

@@ -53,7 +53,7 @@ const OVER = [12, 19, 24, 28, 31, 36], LOW = 33, HIGH = 98, BINS = 860, ITER = 2
 // Klangfarben je Ton: dumpf, normal, hell und „Grundton fehlt“ (kleine Mikrofone hören Bässe kaum)
 const TIMBRE = [[1.5, 1], [.75, 1], [.3, 1], [.45, .15]];
 /** Schwellen, abgestimmt mit test/real.test.mjs */
-export const T = { wait: .085, frames: 2, keep: .85, weak: .16, extra: .5, extraLow: 1.1, harm: .5, old: .9, tell: 1.6, thump: 55, nov: .16, mono: .95, share: .06, shareLate: .1, shareOther: .16, floor: .03, ring: 1.6, softExtra: .4, rose: 1.15 };
+export const T = { wait: .085, frames: 2, keep: .85, weak: .16, extra: .5, extraLow: 1.1, lentLow: .8, harm: .5, old: .5, tell: 1.6, thump: 55, nov: .16, mono: .95, share: .06, shareLate: .1, shareOther: .16, floor: .03, ring: 1.6, softExtra: .4, rose: 1.15, near: 1.3, nearMin: .04 };
 class Unmix {
   constructor(sr) {
     this.a0 = Math.round((75 * FFT_N) / sr); this.a1 = Math.min(BINS, Math.round((4700 * FFT_N) / sr));
@@ -95,8 +95,10 @@ export class NoteListener {
   /** buf an process() muss die letzten 8192 Samples enthalten. */
   static SIZE = FFT_N;
 
-  constructor(sampleRate) {
-    this.sr = sampleRate;
+  /** cents: wie weit das Klavier neben A = 440 Hz gestimmt ist (minus = zu tief) */
+  constructor(sampleRate, cents = 0) {
+    this.rate = sampleRate; this.cents = cents;
+    this.sr = sampleRate / 2 ** (cents / 1200); // so rechnet alles andere weiter in reinen Tönen
     this.fft = new FFT(FFT_N);
     this.fftS = new FFT(1024);
     this.w8 = hann(8192); this.w4 = hann(4096); this.w1 = hann(1024);
@@ -105,9 +107,12 @@ export class NoteListener {
     this.mag = new Float32Array(FFT_N / 2);
     this.nsdf = new Float32Array(2048);
     this.octaveFree = true;
-    this.unmix = new Unmix(sampleRate);
+    this.unmix = new Unmix(this.sr);
     this.reset();
   }
+
+  /** Auf ein verstimmtes Klavier einstellen */
+  tune(cents) { this.cents = cents; this.sr = this.rate / 2 ** (cents / 1200); this.unmix = new Unmix(this.sr); }
 
   reset() {
     this.expected = [];
@@ -165,7 +170,10 @@ export class NoteListener {
       this.usedOnset = this.wrongOnset = this.onsetT;
       this.prevSet = new Set(exp.map(pc));
       this.ring = this.ring.filter((r) => !exp.includes(r.m)).concat(exp.map((m) => ({ m, t })));
-      this.lastHitT = t; this.okFrames = 0; this.expected = []; out.hit = { t: at };
+      this.lastHitT = t; this.okFrames = 0; this.expected = [];
+      // Abweichung von der Stimmung, nur aus klaren Einzeltönen der Mittellage
+      const off = exp.length === 1 && mono?.clarity > .95 && exp[0] > 47 && exp[0] < 80 ? (mono.midi - Math.round(mono.midi)) * 100 + this.cents : null;
+      out.hit = { t: at, off };
       return out;
     };
     if (glide) {
@@ -213,7 +221,9 @@ export class NoteListener {
     for (const o of this.octaveFree ? [0, 12, -12] : [0]) {
       const set = exp.map((m) => m + o), val = set.map(at), top = Math.max(...val);
       // Steckt ein Ton in den Obertönen eines tieferen aus demselben Griff, genügt es, dass er lauter wurde
-      const low = Math.min(...val.map((v, i) => (!o && v < top * .3 && ((set.some((e) => OVER.includes(set[i] - e)) && this._rose(i, T.rose)) || (v > top * T.floor && this.ring.some((r) => r.m === set[i] || OVER.includes(r.m - set[i]) || OVER.includes(set[i] - r.m)) && this._rose(i, T.ring))) ? top * .3 : v))); if (top <= 0) continue;
+      // … außer eine Nachbartaste klingt neu und stärker als er selbst: Dann war es ein Fehlgriff
+      const beside = (i) => [-2, -1, 1, 2].some((k) => { const m = set[i] + k; return !set.some((e) => (m - e) % 12 === 0) && at(m) > Math.max(val[i] * T.near, top * T.nearMin) && this._real(d, m); });
+      let lent = false; const low = Math.min(...val.map((v, i) => (!o && v < top * .3 && !beside(i) && ((set.some((e) => OVER.includes(set[i] - e)) && this._rose(i, T.rose)) || (v > top * T.floor && this.ring.some((r) => r.m === set[i] || OVER.includes(r.m - set[i]) || OVER.includes(set[i] - r.m)) && this._rose(i, T.ring))) ? ((lent = true), top * .3) : v))); if (top <= 0) continue;
       let extra = 0, ex = 0; const hiest = Math.max(...set);
       for (let m = LOW; m <= HIGH; m++) {
         if (set.some((e) => (m - e) % 12 === 0)) continue;
@@ -223,7 +233,7 @@ export class NoteListener {
       }
       // Der neue Ton muss einen echten Anteil am Gesamtklang haben, sonst ist es nur Nachhall
       const share = top / sum > (sure !== null && (sure - exp[0]) % 12 ? T.shareOther : since > .2 ? T.shareLate : T.share);
-      const ok = share && low >= top * T.weak && extra <= top * T.extra && extra <= low * T.extraLow;
+      const ok = share && low >= top * T.weak && extra <= top * T.extra && extra <= low * (lent ? T.lentLow : T.extraLow);
       if (!o || ok) best = { ok, extra: !ok && extra > top * T.tell ? ex : 0, low: low / top, ex: extra / top, m: ex };
       if (ok) break;
     }

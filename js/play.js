@@ -26,7 +26,7 @@ export class Player {
     this.names = this.paper ? false : pref === 'on' ? true : pref === 'off' ? false : o.names !== false;
     this.events = eventsOf(this.c, this.hands, this.from, this.to);
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
-    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.offsets = []; this.hits = 0;
+    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.offs = new Map(); this.offsets = []; this.hits = 0;
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
     this.bpm = o.song.bpm * this.speed;
     this.clicks = this.beats(); this.build(); this.start();
@@ -114,13 +114,15 @@ export class Player {
     input.expect(e.notes.map((n) => n.midi), {
       hit: (t) => this.advance(t),
       part: (m) => this.keys.flash(m, 'ok', 500),
-      wrong: (m) => { this.err(e); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
+      wrong: (m) => { this.err(e); this.slip(e, m); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
     });
   }
   label(e) { return [...new Set(e.notes.map((n) => nameP(n.p)))].join(' + '); }
   hint(e, text) { this.hinted = true; this.showKeys(e, true); this.say(text); }
   showKeys(e, on) { this.keys.unmark(); if (on) for (const n of e.notes) this.keys.mark(n.midi, n.hand, n.finger || ''); }
   err(e) { if (e && !this.bad.has(e)) { this.streak(false); this.bad.add(e); this.errors[e.bar] = (this.errors[e.bar] || 0) + 1; } }
+  /** Was stattdessen erklang, für die Auswertung */
+  slip(e, m) { if (!this.slips.has(e)) this.slips.set(e, m); }
   advance(t, skipped) {
     const e = this.events[this.i]; if (!e || this.dead) return;
     e.notes.forEach((n) => { this.state.set(n, skipped ? 'miss' : 'ok'); if (!skipped) this.keys.flash(n.midi, 'ok', 260); });
@@ -144,9 +146,9 @@ export class Player {
         input.expect(e.notes.map((n) => n.midi), {
           hit: (at) => {
             const off = at - T; e.notes.forEach((n) => { this.state.set(n, 'ok'); this.keys.flash(n.midi, 'ok', 200); });
-            this.offsets.push(off); this.hits++; this.i++; this.streak(true); const o = off - lag; this.spark(e, Math.abs(o) < .07 ? 'Perfekt' : o < 0 ? 'Etwas früh' : 'Etwas spät');
+            this.offsets.push(off); this.offs.set(e, off); this.hits++; this.i++; this.streak(true); const o = off - lag; this.spark(e, Math.abs(o) < .07 ? 'Perfekt' : o < 0 ? 'Etwas früh' : 'Etwas spät');
           },
-          part: () => {}, wrong: (m) => this.keys.flash(m, 'bad', 250),
+          part: () => {}, wrong: (m) => { this.slip(e, m); this.keys.flash(m, 'bad', 250); },
         });
       }
       break;
@@ -267,7 +269,9 @@ export class Player {
     const sorted = [...this.offsets].sort((a, b) => a - b), med = sorted.length ? sorted[sorted.length >> 1] : 0;
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - (input.micOn() ? store.d.settings.lag : 0), hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, from: this.from, to: this.to, bars: this.c.bars });
+    const lag = input.micOn() ? store.d.settings.lag : 0;
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - (input.micOn() ? store.d.settings.lag : 0), hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, from: this.from, to: this.to, bars: this.c.bars, song: this.song,
+      notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
   stop() { this.dead = true; document.removeEventListener('visibilitychange', this.onHide); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }
 }

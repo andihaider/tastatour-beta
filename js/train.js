@@ -1,10 +1,10 @@
 // Weitere Übungsarten: Quiz ohne Ende, Akkorde greifen, Nachspielen, Blattspiel, Improvisation, Aufnahme
 import { midi, nameOf, nameP, write, pcOf, isBlack, chordTones, chordName, symText, voicing, scaleTones, MODES, rootP, compile, transpose } from './theory.js';
-import { snippet, drawScore, fit, COL, redraw } from './draw.js';
+import { snippet, drawScore, fit, COL, redraw, headWidth } from './draw.js';
 import { Keys } from './keys.js';
 import { input } from './input.js';
 import { now, playNote, click, stopAll, chime, warm } from './audio.js';
-import { store, dayKey } from './store.js';
+import { store, dayKey, rateNote, strength, bump } from './store.js';
 import { addTake } from './concert.js';
 import { icon, esc, onLeave } from './ui.js';
 import { buddy, moodOf, drill, practise, shuffle, pickN, intro } from './steps.js';
@@ -12,6 +12,7 @@ import { question } from './quizgen.js';
 import { sightSong, pick, rint } from './gen.js';
 import { Player } from './play.js';
 import { answer, praiseWord } from './fx.js';
+const keyOf = (m) => (m < 60 ? 'l' : 'r') + m;
 
 // ——— Fragen: s.kinds = Fragetypen, s.n = Anzahl
 function gq(root, s) {
@@ -178,4 +179,40 @@ async function transp(root, s, ctx) {
   await intro(root, { kick: 'Transponieren', title: song.title, text: 'Dieselbe Melodie, ein anderer Startton. Denk in Abständen, nicht in Notennamen.', cta: 'Los geht’s' });
   return practise(root, { song, hands: s.hands, mode: 'wait', view: 'sheet' }, ctx);
 }
-export const more = { gq, chords, echo, sight, jam, record, todo, transp };
+// ——— Notenjagd: Noten ziehen vorbei, jede muss vor dem Schlüssel gespielt sein. s.notes = Vorrat (ein Schlüssel)
+function jagd(root, s) {
+  return new Promise((done) => {
+    const pool = s.notes.map(midi), bass = pool[0] < 60, h = bass ? 'l' : 'r', N = 240, seq = pickN(s.notes, N, (x) => 1.2 - strength(keyOf(midi(x)))), lo = Math.min(...pool), hi = Math.max(...pool);
+    const bars = []; for (let i = 0; i < N; i += 4) bars.push(seq.slice(i, i + 4).join(' ')); const c = compile({ [h]: bars.join(' | ') }), ev = c.notes;
+    ev.forEach((n) => (n.acc = n.p.acc || null)); // ohne Taktstriche muss jedes Vorzeichen dastehen
+    root.innerHTML = `<div class="hunt"><span class="lives" role="img" aria-label="3 Leben">${icon('heart').repeat(3)}</span><strong aria-live="off">0</strong></div><div class="card"><canvas aria-label="Vorbeiziehende Noten"></canvas></div>${buddy('Spiel jede Note, bevor sie den Schlüssel erreicht.')}<div class="keysbox"></div>`;
+    const q = (x) => root.querySelector(x), cv = q('canvas'), num = q('.hunt strong'), mood = moodOf(root), fb = q('.fb'), keys = new Keys(q('.keysbox'), Math.min(lo, bass ? 48 : 60), Math.max(hi, lo + 12), { grow: true, names: false }), st = new Map(); warm(pool);
+    let i = 0, hits = 0, lives = 3, speed = .5, last = now(), over = false, busy = false, slip = 0, room = 4, pos = null, shown = 0;
+    const end = () => { over = true; if (!root.isConnected) return; input.clear(); done({ score: hits / Math.max(1, hits + 3), hits, lost: lives <= 0 }); };
+    const arm = () => {
+      busy = true; shown = now(); slip = 0; const n = ev[i];
+      input.expect([n.midi], {
+        hit: () => { st.set(n, COL.ok); keys.clear(); keys.flash(n.midi, 'ok', 260); rateNote(keyOf(n.midi), !slip, (now() - shown) * 1000); hits++; num.textContent = hits; num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); answer(root, !slip || null, null, true); i++; busy = false; speed = Math.min(2.2, .5 + hits * .017); mood(hits % 10 ? 'froh' : 'jubel'); fb.textContent = hits % 10 ? '' : `${hits} gefangen. Es wird schneller.`; if (i >= N) end(); },
+        wrong: (m) => { if (!slip) answer(root, false, null, true); slip++; pos += .3; mood('oh'); keys.flash(m, 'bad'); fb.textContent = `Das war ${nameOf(m)}. Die Note liegt ${m > n.midi ? 'tiefer' : 'höher'}.`; if (slip > 1) keys.mark(n.midi, h); },
+      });
+    };
+    const lose = () => {
+      const n = ev[i]; input.clear(); busy = false; st.set(n, '#c0561d'); rateNote(keyOf(n.midi), false, 0); answer(root, false); lives--; const l = q('.lives'); l.children[lives].classList.add('gone'); l.setAttribute('aria-label', `${lives} Leben`); mood('oh'); keys.clear(); keys.mark(n.midi, h, nameOf(n.midi)); fb.textContent = `Entwischt. Das war ein ${nameOf(n.midi)}.`; const k = i; setTimeout(() => i <= k + 1 && root.isConnected && !slip && keys.clear(), 1100);
+      i++; speed = Math.max(.5, speed * .8); if (lives <= 0 || i >= N) { over = true; setTimeout(end, 1300); } else pos -= .8; // kurz Luft holen
+    };
+    // Handy gesperrt oder App gewechselt: anhalten, bis man wieder bereit ist
+    let held = false; const hide = () => {
+      if (!root.isConnected || over) return document.removeEventListener('visibilitychange', hide); if (!document.hidden || held) return; held = true;
+      const b = Object.assign(document.createElement('button'), { className: 'btn held', textContent: 'Weiter' }); q('.card').append(b); b.onclick = async () => { if (await input.wakeUp()) document.querySelector('.again-mic:not(.two)')?.remove(); held = false; };
+    }; document.addEventListener('visibilitychange', hide);
+    const loop = () => {
+      if (!root.isConnected) { over = true; return; } requestAnimationFrame(loop); const t = now(), dt = Math.min(.05, t - last); last = t; if (document.hidden) return; if (!held) root.querySelector('.held')?.remove();
+      const { ctx, w, h: H } = fit(cv), sp = Math.max(7, Math.min(12.5, H / 13.5)), px = Math.max(62, Math.min(120, w / 5)), x0 = headWidth(sp) + sp * 2.6; room = (w - x0) / px; pos ??= -room * .8;
+      if (!over && !held) { const ahead = ev[i].t - pos; pos += dt * speed * (1 + Math.max(0, ahead - room * .72) * 2.2); if (!busy && ev[i].t - pos < room - .15) arm(); if (ev[i] && pos > ev[i].t + .25) lose(); }
+      ctx.fillStyle = 'rgba(192,86,29,.13)'; ctx.fillRect(0, 0, x0 - sp * 1.2, H);
+      drawScore(ctx, w, H, c, { hands: h, names: false, fingers: false, pos, px, x0, plain: true, free: true, state: (n) => st.get(n) });
+    };
+    loop();
+  });
+}
+export const more = { jagd, gq, chords, echo, sight, jam, record, todo, transp };

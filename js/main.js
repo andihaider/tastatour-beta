@@ -4,10 +4,10 @@ import { SKILLS, skillById, skillOf, rateSkill, lessonDone, award, xpBar, rank, 
 import { takes, dropTake, dropTakes } from './concert.js';
 import { importScore } from './import.js';
 import { STAGES, LESSONS } from './course.js';
-import { SONGS, ETUDES, songById, own } from './songs.js';
-import { runStep, practise, spotStep } from './steps.js';
+import { SONGS, ETUDES, songById, own, TAGS, inTag, isXmas, findSongs } from './songs.js';
+import { runStep, practise, spotStep, shuffle } from './steps.js';
 import { input } from './input.js';
-import { audio, playNote, now, stopAll, chime, warm, setSound } from './audio.js';
+import { audio, playNote, now, stopAll, chime, warm, setSound, clap } from './audio.js';
 import { Keys } from './keys.js';
 import { snippet, fit, redraw } from './draw.js';
 import { midi, nameOf, nameP, spell, compile, write, chordTones, chordName, symText, scaleTones, rootP, QUAL, MODES, symbolStyle } from './theory.js';
@@ -219,15 +219,29 @@ function coverArt(s) {
   const svg = `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${n.map((x) => `<rect x="${(x.t * k + 2).toFixed(1)}" y="${y(x.midi).toFixed(1)}" width="${Math.max(3, x.dur * k - 2.500).toFixed(1)}" height="8" rx="3.500" fill="${x.hand === 'l' ? '#fffdf8' : '#24352c'}"/>`).join('')}</svg>`;
   covers.set(s.id, svg); return svg;
 }
+const lf = { q: '', tag: null }, xmasTime = () => { const d = new Date(), m = d.getMonth(), t = d.getDate(); return (m === 10 && t > 24) || m === 11 || (m === 0 && t < 7); };
 function lieder() {
-  const cardOf = (s, i, k) => { const x = store.d.songs[s.id]; return `<li><button data-s="${s.id}" class="c${k % 4}">${coverArt(s)}<span class="t">${esc(s.title)}<small>${esc(s.by)}</small></span>${stars(x?.stars || 0)}</button></li>`; };
+  const cardOf = (s, i, k, lv) => { const x = store.d.songs[s.id]; return `<li><button data-s="${s.id}" class="c${k % 4}">${coverArt(s)}<span class="t">${esc(s.title)}<small>${esc(s.by)}</small>${lv && s.level ? `<small>Stufe ${s.level}</small>` : ''}</span>${stars(x?.stars || 0)}</button></li>`; };
   const got = SONGS.reduce((a, s) => a + (store.d.songs[s.id]?.stars || 0), 0), mine = own(), at = stageNow() - 1;
   const again = SONGS.filter((s) => { const x = store.d.songs[s.id]; return x && x.stars < 3; }).sort((a, b) => (store.d.songs[b.id].day || '').localeCompare(store.d.songs[a.id].day || '')).slice(0, 4), hint = [...again, ...SONGS.filter((s) => s.level === at + 1 && !store.d.songs[s.id])].slice(0, again.length > 2 ? 4 : 2);
+  // Zur Stufe passende zuerst: die schwersten, die schon gehen, dann die nächsten darüber
+  const xs = SONGS.filter(isXmas), xm = [...xs.filter((s) => s.level <= at + 1).reverse(), ...xs.filter((s) => s.level > at + 1)].slice(0, 4);
   shell(`<header class="phead"><h1>Lieder</h1><span class="pill">${icon('star')} ${got}</span></header>
+    <label class="srch">${icon('find')}<input type="search" id="sq" placeholder="Lied oder Komponist" aria-label="Lied oder Komponist suchen" autocomplete="off" enterkeyhint="search" value="${esc(lf.q)}"></label>
+    <div class="tags" role="group" aria-label="Lieder filtern">${TAGS.map(([id, t]) => `<button data-tag="${id}" aria-pressed="${lf.tag === id}">${t}</button>`).join('')}</div><div class="hits" aria-live="polite"></div><div class="shelf">
     <h2 class="lh">${again.length ? 'Weiterspielen' : 'Für dich'}</h2><ul class="songs">${hint.map((s, i) => cardOf(s, i, s.level - 1)).join('')}</ul>
+    ${xmasTime() ? `<h2 class="lh two"><span>Weihnachtslieder</span><button class="link" data-xmas>Alle zeigen</button></h2><ul class="songs">${xm.map((s, i) => cardOf(s, i, s.level - 1, true)).join('')}</ul>` : ''}
     ${STAGES.map((st, i) => { const l = SONGS.filter((s) => s.level === i + 1); return l.length ? `<h2 class="lh two"><span><small>Stufe ${i + 1}</small>${st.title}</span><b>${l.reduce((a, q) => a + (store.d.songs[q.id]?.stars || 0), 0)}/${l.length * 3} ${icon('star')}</b></h2><ul class="songs">${l.map((s, q) => cardOf(s, q, i)).join('')}</ul>` : ''; }).join('')}
-    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade Stücke aus dem Internet oder aus einem Notenprogramm.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl" class="vh"></label><button class="link" data-how>Wie geht das?</button></div>`);
-  $$('[data-s]').forEach((b) => (b.onclick = () => songPage(songById(b.dataset.s))));
+    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade Stücke aus dem Internet oder aus einem Notenprogramm.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl" class="vh"></label><button class="link" data-how>Wie geht das?</button></div></div>`);
+  const bind = () => $$('[data-s]').forEach((b) => (b.onclick = () => { const v = $('.view').scrollTop; songPage(songById(b.dataset.s), () => { render(); const w = $('.view'); if (tab === 'lieder' && w) w.scrollTop = v; }); }));
+  const show = () => {
+    const on = !!lf.q.trim() || !!lf.tag, l = findSongs(lf.q, [...SONGS, ...mine]).filter((s) => { const x = store.d.songs[s.id]; return !lf.tag || (lf.tag === 'stufe' ? s.level === at + 1 : lf.tag === 'sterne' ? !!x : lf.tag === 'leer' ? !x : inTag(s, lf.tag) && !s.own); });
+    $('.shelf').hidden = on; $('.hits').innerHTML = on ? (l.length ? `<p class="lp">${plural(l.length, 'Lied', 'Lieder')}</p><ul class="songs">${l.map((s, i) => cardOf(s, i, (s.level || 1) - 1, true)).join('')}</ul>` : `<p class="lp none">${lf.tag === 'sterne' && !lf.q ? 'Hier landen die Lieder, die du schon gespielt hast.' : 'Dazu habe ich kein Lied. Eigene Noten lädst du ganz unten bei den Liedern, wenn das Suchfeld leer ist.'}</p>`) : '';
+    $$('[data-tag]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tag === lf.tag)); bind();
+  };
+  $('#sq').oninput = (e) => { lf.q = e.target.value; show(); }; $('#sq').onkeydown = (e) => e.key === 'Enter' && e.target.blur();
+  $$('[data-tag]').forEach((b) => (b.onclick = () => { lf.tag = lf.tag === b.dataset.tag ? null : b.dataset.tag; show(); }));
+  const xa = $('[data-xmas]'); if (xa) xa.onclick = () => { lf.tag = 'xmas'; show(); $('.view').scrollTop = 0; $('[data-tag=xmas]').scrollIntoView({ block: 'nearest', inline: 'center' }); }; show();
   $('[data-how]').onclick = () => sheet('<h2>Eigene Noten laden</h2><p class="cap">Tastatour liest MusicXML, das Austauschformat für Noten. Die Dateien enden auf .musicxml, .xml oder .mxl.</p><ol class="tasks"><li>Such dein Stück als MusicXML, zum Beispiel in einer Sammlung mit gemeinfreien Noten</li><li>Oder öffne es im kostenlosen Programm MuseScore und wähl „Exportieren“, dann MusicXML</li><li>Speicher die Datei auf dem Handy und tipp hier auf „Noten laden“</li></ol><p class="cap">PDF und Fotos gehen nicht. Die Noten bleiben auf deinem Gerät.</p>');
   $('#mx').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const o = await importScore(f); store.d.own.push(o); if (!store.saveOwn()) { store.d.own.pop(); store.saveOwn(); return toast('Kein Platz mehr. Lösch zuerst ein anderes eigenes Stück.'); } toast(`${o.title} ist geladen.`); songPage(songById(o.id)); } catch (x) { toast(x.user || 'Diese Datei konnte ich nicht lesen. Es muss MusicXML sein.'); } };
 }
@@ -243,7 +257,7 @@ function songPage(song, back = render) {
   const barOpts = (sel) => Array.from({ length: c.bars }, (_, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}</option>`).join('');
   const draw = () => {
     app.innerHTML = `<div class="screen song c${((song.level || 1) - 1) % 4}"><header class="top"><button class="ic" data-b aria-label="Zurück">${icon('back')}</button></header>
-      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}</p>${stars(x?.stars || 0)}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
+      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}</p>${stars(x?.stars || 0)}${song.note ? `<p class="note">${esc(song.note)}</p>` : ''}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
       <div class="opts-s">
       ${two ? `<label>Hände</label>${seg('hands', [['r', 'Rechts'], ['l', 'Links'], ['b', 'Beide']])}` : ''}
       <div class="aims">${AIM.map(([t, s], i) => `<button data-aim="${i}" aria-pressed="${o.aim === i}" class="${(x?.stars || 0) > i ? 'got' : ''}">${stars(i + 1, 0, i + 1)}<span><strong>${t}</strong>${s}</span>${(x?.stars || 0) > i ? icon('check') : ''}</button>`).join('')}</div>
@@ -256,7 +270,7 @@ function songPage(song, back = render) {
       <div class="foot"><button class="btn ghost sq" data-hear aria-label="Anhören">${icon('ear')}</button><button class="btn" data-go>Spielen</button></div></div>`;
     $('[data-b]').onclick = back; $('.teil').ontoggle = (e) => (more.open = e.target.open);
     $$('[data-aim]').forEach((b) => (b.onclick = () => { o.aim = +b.dataset.aim; Object.assign(o, AIM[o.aim][2]); draw(); }));
-    redraw($('.peek'), () => { const { ctx, w, h } = fit($('.peek')); drawSheet(ctx, w, h, { ...song, r: song.r, l: song.l }, { ...c, bars: Math.min(c.bars, 3, Math.max(1, Math.floor((w - 100) / (c.barBeats * (Math.min(...c.notes.map((n) => n.dur)) < .45 ? 56 : 30))))) }); });
+    redraw($('.peek'), () => { const { ctx, w, h } = fit($('.peek')); drawSheet(ctx, w, h, { ...song, r: song.r, l: song.l }, { ...c, bars: Math.min(c.bars, 3, (song.pickup ? 1 : 0) + Math.max(1, Math.floor((w - 100) / (c.barBeats * (Math.min(...c.notes.map((n) => n.dur)) < .45 ? 56 : 30))))) }); });
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
     const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } store.d.own = store.d.own.filter((q) => q.id !== song.id); delete store.d.songs[song.id]; store.saveOwn(); store.save(); back(); };
@@ -283,22 +297,22 @@ const POOLS = [
   ['c3 d3 e3 f3 g3 a3 b3 c4 d4 e4 f4 g4 a4 b4 c5', 'Beide Schlüssel', 'bass'], ['f4 f#4 g4 g#4 a4 bb4 b4 c5 c#5 d5', 'Mit Vorzeichen', 'kreuz'], ['g4 a4 b4 c5 d5 e5 f5 g5 a5', 'Hohe Noten', 'menuett'],
 ];
 function ueben() {
-  checkQuests(); const d = store.d, p = plan(), todo = planNext(), nx = nextLesson(), way = goalWay(), neu = freshToday(), did = p.items.filter((i) => i.done).length;
+  checkQuests(); const d = store.d, p = plan(), todo = planNext(), nx = nextLesson(), way = goalWay(), neu = freshToday(), did = p.items.filter((i) => i.done).length, hb = Math.max(0, ...Object.values(d.hunt).filter(Number.isFinite));
   const et = ETUDES.map((e) => `<li><button data-e="${e.id}"><span class="t">${e.title}<small>${e.by}</small></span><b class="bpm">${d.etudes[e.id] ? d.etudes[e.id] + ' Schläge' : 'neu'}</b></button></li>`).join('');
   shell(`${stats()}<section class="plan"><div class="ph">${toni(todo ? 'froh' : 'jubel')}<div><h2>${todo ? 'Dein Training heute' : 'Training geschafft'}</h2><p>${todo ? `${did} von ${p.items.length} erledigt` : neu.length ? `Heute neu: ${neu.slice(-3).map(esc).join(', ')}` : 'Morgen gibt es ein neues.'}</p></div></div><ol>${p.items.map((i, k) => `<li class="${i.done ? 'done' : i === todo ? 'cur' : ''}"><button data-b="${k}"><i>${i.done ? icon('check') : k + 1}</i><span>${blockName(i)}<small>${i.done ? 'Erledigt' : blockSub(i)}</small></span></button></li>`).join('')}</ol><button class="btn" data-go>${todo ? (did ? 'Weiter trainieren' : 'Training starten') : nx ? 'Noch eine Lektion' : 'Noch eine Runde'}</button>${todo ? '<button class="link" data-quick>Nur drei Minuten Zeit?</button>' : ''}</section>
     <section class="box daily"><h2>Tagesaufgaben</h2><ul>${quests().map((q) => `<li class="${q.done ? 'done' : ''}"><i>${icon(q.done ? 'check' : 'target')}</i><span>${q.t}<b class="xp"><i style="width:${(q.v / q.n) * 100}%"></i></b></span><em>${q.done ? 'geschafft' : q.n > 1 ? `${q.v}/${q.n}` : '+15'}</em></li>`).join('')}</ul></section>
     <section class="box wish"><button data-goal>${icon('gem')}<span>${way ? (way.left ? `<strong>Noch ${plural(way.left, 'Lektion', 'Lektionen')} bis ${way.title}</strong>Dein Wunschlied` : `<strong>${way.title}: du bist so weit</strong>Tipp hier und such dir ein neues Ziel`) : '<strong>Was willst du mal spielen?</strong>Such dir ein Wunschlied aus'}</span>${icon('next')}</button></section>
     <h2 class="lh">Fähigkeiten</h2><p class="lp">Zweimal ab 85 %, und du steigst auf.</p>
     <ul class="skills">${SKILLS.map((k) => { const s = skillOf(k.id), ok = lessonDone(k.need) || d.settings.unlock, nl = LESSONS.find((l) => l.id === k.need); return `<li class="${ok ? '' : 'shut'}"><button data-k="${k.id}" ${ok ? '' : 'data-shut'}><b class="no">${ok ? s.lv : icon('lock')}</b><span class="t">${k.title}<small>${ok ? k.name(s.lv) : `Ab Stufe ${nl.stage + 1}: ${nl.title}`}</small></span>${ok ? ladder(k) : ''}</button></li>`; }).join('')}</ul>
-    <h2 class="lh">Freies Üben</h2><div class="tr"><button data-x="read"><strong>Noten lesen</strong><span>Fragt öfter, was noch wackelt</span></button>
+    <h2 class="lh">Freies Üben</h2><div class="tr"><button data-x="jagd" class="wide hunt-b"><strong>Notenjagd</strong><span>${hb ? `Dein Rekord: ${hb} Noten` : 'Fang die Noten, bevor sie entwischen'}</span><canvas></canvas></button><button data-x="read"><strong>Noten lesen</strong><span>Fragt öfter, was noch wackelt</span></button>
       <button data-x="find"><strong>Tasten finden</strong><span>Name sehen, Taste treffen</span></button><button data-x="free"><strong>Einfach spielen</strong><span>Sieh, welche Töne es sind</span></button><button data-x="rec"><strong>Aufnehmen</strong><span>Dir selbst zuhören</span></button><button data-x="metronome"><strong>Metronom</strong><span>Tempo halten, Tempo finden</span></button><button data-x="lexicon"><strong>Musiklexikon</strong><span>Was heißt das noch mal?</span></button><button data-x="look" class="wide"><strong>Akkorde und Tonleitern</strong><span>Sehen, hören, Fingersatz</span><canvas></canvas></button></div>
     <h2 class="lh">Tempo steigern</h2><p class="lp">Wenn ein Tempo sauber klappt, geht es etwas schneller weiter. Gezählt wird in Schlägen pro Minute.</p><ul class="list">${et}</ul>`); bindStats();
-  snippet($('.wide canvas'), { notes: 'c4+e4+g4:2 c4+f4+a4:2', plain: true });
+  snippet($('.hunt-b canvas'), { notes: 'e4 g4 d4 f4 c5', plain: true }); snippet($('.wide:not(.hunt-b) canvas'), { notes: 'c4+e4+g4:2 c4+f4+a4:2', plain: true });
   $$('[data-b]').forEach((b) => (b.onclick = () => startBlock(p.items[+b.dataset.b]))); const qk = $('[data-quick]'); if (qk) qk.onclick = quick;
   $('[data-goal]').onclick = () => sheet(`<h2>Dein Wunschlied</h2><p class="cap">Du siehst dann immer, wie weit es noch ist.</p><div class="chips">${GOALS.map(([id, t]) => `<button data-i="${id}" aria-pressed="${d.goal === id}">${t}<small>Stufe ${LESSONS.find((l) => l.steps.some((q) => q.song === id)).stage + 1}</small></button>`).join('')}</div>`, (q, close) => $$('[data-i]', q).forEach((b) => (b.onclick = () => { d.goal = b.dataset.i; store.save(); close(); render(); })));
   $('[data-go]').onclick = () => { if (todo) return startBlock(todo); if (nx) return lesson(nx); skillRun('blatt'); };
   $$('[data-k]').forEach((b) => (b.onclick = () => (b.dataset.shut !== undefined ? toast('Das kommt im Lernpfad noch dran. Dort lernst du, wie es geht.') : skillRun(b.dataset.k))));
-  $$('[data-x]').forEach((b) => (b.onclick = () => ({ read: choose, find: choose, free, look, metronome, lexicon, rec: () => drillRun({ t: 'record', text: 'Spiel etwas, das du gerade übst. Danach hörst du es wie ein Publikum.', ask: ['Das Tempo blieb gleich', 'Die Melodie war gut zu hören', 'Ich habe bei Fehlern weitergespielt'] }) }[b.dataset.x](b.dataset.x))));
+  $$('[data-x]').forEach((b) => (b.onclick = () => ({ jagd: hunt, read: choose, find: choose, free, look, metronome, lexicon, rec: () => drillRun({ t: 'record', text: 'Spiel etwas, das du gerade übst. Danach hörst du es wie ein Publikum.', ask: ['Das Tempo blieb gleich', 'Die Melodie war gut zu hören', 'Ich habe bei Fehlern weitergespielt'] }) }[b.dataset.x](b.dataset.x))));
   $$('[data-e]').forEach((b) => (b.onclick = () => etude(songById(b.dataset.e))));
 }
 /** Nachschlagewerk für Akkorde und Tonleitern */
@@ -316,6 +330,20 @@ function look() {
     q('#lk').value = o.k; q('#lr').onchange = (e) => { o.r = e.target.value; o.inv = 0; draw(); }; q('#lk').onchange = (e) => { o.k = e.target.value; o.inv = 0; draw(); };
     q('#li').onclick = () => { o.inv++; draw(); }; q('#lh').onclick = () => { stopAll(); const t = now() + .1, a = o.k[0] === 'a'; ms.forEach((m, i) => playNote(m, { t: t + i * (a ? .22 : .3), dur: a ? .3 : .35 })); if (a) ms.forEach((m) => playNote(m, { t: t + ms.length * .22 + .15, dur: 1.4, vel: .5 })); };
     draw();
+  });
+}
+/** Notenjagd: ein Notenvorrat, drei Leben, eigener Rekord je Vorrat */
+function hunt() {
+  const L = POOLS.map((p, i) => [...p, i]).filter(([n]) => !/c3.*g4/.test(n));
+  sheet(`<h2>Notenjagd</h2><p class="cap">Drei Leben, es wird immer schneller. Welche Noten jagst du?</p><div class="chips">${L.map(([, t, need, i]) => `<button data-i="${i}">${t}<small>${store.d.hunt[i] ? `Rekord: ${store.d.hunt[i]}` : need && !lessonDone(need) ? 'kommt im Lernpfad noch dran' : 'noch kein Rekord'}</small></button>`).join('')}</div>`, (d, close) => $$('[data-i]', d).forEach((b) => (b.onclick = () => { close(); huntRun(+b.dataset.i); })));
+}
+function huntRun(p) {
+  activity(async (root, exit) => {
+    root.innerHTML = `<header class="top"><button class="ic" aria-label="Beenden">${icon('close')}</button><small class="ttl">${POOLS[p][1]}</small><b class="combo"></b></header><div class="step"></div>`; $('.ic', root).onclick = exit;
+    const box = $('.step', root), r = await runStep(box, { t: 'jagd', notes: POOLS[p][0].split(' ') }, { exit }); if (!root.isConnected) return;
+    const old = store.d.hunt[p] || 0, rec = r.hits > old, even = r.hits && r.hits === old; if (rec) store.d.hunt[p] = r.hits; bump('jagd', r.hits); store.save(); const gain = reward(Math.min(40, r.hits / 1.5), 'jagd' + p);
+    box.className = 'step result'; box.innerHTML = `<div class="txt big mid">${toni(rec ? 'jubel' : 'froh', 'hop')}<small>Notenjagd, ${POOLS[p][1]}</small><h2>${rec ? (old ? 'Neuer Rekord' : 'Erster Rekord') : !r.hits ? 'Alle entwischt' : even ? 'Rekord eingestellt' : r.hits >= old * .8 ? 'Knapp am Rekord' : 'Gut gejagt'}</h2><p>${rec ? (old ? 'So viele hast du noch nie gefangen.' : 'Mal sehen, wann du ihn schlägst.') : !r.hits ? 'Die ersten Noten kommen langsam. Versuch es gleich noch mal.' : `Dein Rekord steht bei ${old}.`}</p>${tiles([['Gefangen', r.hits, '', 'g'], ...(root.run.best > 2 ? [['Beste Serie', root.run.best, '', 'r']] : []), ['Punkte', reward.sum, '', 'y']])}${gain}</div><div class="foot"><button class="btn ghost" data-e>Fertig</button><button class="btn" data-a>Noch mal</button></div>`; countUp(box); if (rec) { confetti(root); fanfare(3); } else fanfare(1);
+    $('[data-e]', box).onclick = () => { stopAll(); closing(box, exit); }; $('[data-a]', box).onclick = () => huntRun(p);
   });
 }
 function choose(kind) {
@@ -371,22 +399,48 @@ function free() {
 function ich() {
   const d = store.d, tot = Math.floor(Object.values(d.days).reduce((a, b) => a + b, 0) / 60), days = Array.from({ length: 14 }, (_, i) => daysAgo(13 - i)), ms = days.map(minutesOn), top = Math.max(d.settings.goal, ...ms), best = Object.values(d.songs).filter((s) => s.stars >= 2).length;
   const notes = 'c3 d3 e3 f3 g3 a3 b3 c4 d4 e4 f4 g4 a4 b4 c5 d5 e5 f5 g5'.split(' ').map(midi);
-  const alone = isApp();
-  shell(`<header class="hero slim me">${toni('froh')}<h1>${d.name ? esc(d.name) : 'Dein Fortschritt'}</h1><button class="ic set" aria-label="Einstellungen">${icon('gear')}</button>
+  const alone = isApp(), show = SONGS.filter((s) => d.songs[s.id]?.stars >= 2);
+  shell(`<header class="hero slim me">${toni('froh')}<h1>${d.name ? esc(d.name) : 'Dein Fortschritt'}</h1><div class="two-ic"><button class="ic" data-team aria-label="Spieler wechseln">${icon('team')}</button><button class="ic set" aria-label="Einstellungen">${icon('gear')}</button></div>
       <dl><div><dt>Level, ${rank(levelFor(d.xp))}</dt><dd>${levelFor(d.xp)}</dd></div><div><dt>Tage in Serie</dt><dd>${streak()}</dd></div><div><dt>Minuten geübt</dt><dd>${tot}</dd></div></dl></header>
     ${alone ? '' : `<section class="box inst"><h2>Als App aufs Handy</h2><p>Ohne App Store, direkt vom Browser. Dann läuft Tastatour auch ohne Internet, und dein Fortschritt ist besser geschützt.</p><button class="btn" data-inst>${install.ready ? 'Installieren' : 'So geht’s'}</button></section>`}
     ${needBackup() ? `<section class="box save"><h2>Sichere deinen Fortschritt</h2><p>${d.saved ? 'Deine letzte Sicherung ist über einen Monat alt.' : 'Du hast schon richtig viel geschafft.'} Leg eine Kopie in deine Dateien oder schick sie dir selbst. Dann ist auch bei einem neuen Handy alles da.</p><button class="btn" data-save>Jetzt sichern</button></section>` : ''}
     <section class="box"><h2>Dein Können</h2><p class="cap top">Stufe ${stageNow()} von 16 im Lernpfad, ${plural(best, 'Lied', 'Lieder')} im Griff</p><div class="parts">${SKILLS.map((k) => { const s = skillOf(k.id); return `<div><span>${k.title}</span><b><i class="ok" style="width:${(s.top ? 1 : (s.lv - 1 + s.ok / 2) / k.max) * 100}%"></i></b><em>${lessonDone(k.need) ? s.lv : '–'}</em></div>`; }).join('')}</div></section>
     <section class="box"><h2>Abzeichen <small>${Object.keys(d.badges).length} von ${BADGES.length}</small></h2><div class="bdg">${BADGES.map((b) => `<div class="badge ${d.badges[b.id] ? 'on' : ''}"><b>${icon(b.pic)}</b><span><strong>${b.title}</strong>${b.text}</span></div>`).join('')}</div></section>
-    <section class="box"><h2>Mein Konzert</h2><p class="cap top">${d.takes ? 'Hör dir an, wie du früher geklungen hast.' : 'Nimm ein Lied auf, das du kannst. In ein paar Wochen staunst du über den Unterschied.'}</p><div class="takes"></div></section>
+    <section class="box"><h2>Mein Konzert</h2>${show.length > 2 ? `<p class="cap top">Du kannst ${show.length} Lieder im Takt. Das reicht für einen Auftritt: drei Lieder hintereinander.</p><button class="btn ghost" data-gig>Konzert geben</button>` : `<p class="cap top">Noch ${plural(3 - show.length, 'Lied', 'Lieder')} mit zwei Sternen, dann kannst du ein Konzert geben.</p>`}<h3>Aufnahmen</h3><p class="cap top">${d.takes ? 'Hör dir an, wie du früher geklungen hast.' : 'Nimm ein Lied auf, das du kannst. In ein paar Wochen staunst du über den Unterschied.'}</p><div class="takes"></div></section>
     <section class="box"><h2>Letzte zwei Wochen</h2><div class="chart" role="img" aria-label="Minuten pro Tag, heute ${ms[13]}"><i class="goal" style="bottom:${(d.settings.goal / top) * 100}%"></i>${days.map((x, i) => `<div><b class="${ms[i] >= d.settings.goal ? 'hit' : ''}" style="height:${(ms[i] / top) * 100}%"></b><span>${'So Mo Di Mi Do Fr Sa'.split(' ')[x.getDay()]}</span></div>`).join('')}</div><p class="cap">Linie: dein Tagesziel von ${d.settings.goal} Minuten</p></section>
     <section class="box"><h2>So sicher liest du</h2><div class="nm">${notes.map((m) => { const s = strength((m < 60 ? 'l' : 'r') + m); return `<div class="${s >= .75 ? 'hi' : s >= .4 ? 'mid' : s ? 'lo' : ''}"><b style="height:${s * 100}%"></b><span>${nameOf(m)}</span></div>`; }).join('')}</div><p class="cap">Vom tiefen C bis zum hohen G. Voll heißt: richtig und ohne langes Überlegen.</p></section>
     <section class="box"><h2>Farben</h2><p class="cap top">Neue Farben schaltest du mit deinem Level frei.</p><div class="cols">${THEMES.map(([id, t, lv, c]) => { const ok = levelFor(d.xp) >= lv; return `<button data-th="${id}" ${ok ? '' : 'disabled'} aria-pressed="${d.settings.theme === id}"><i style="background:${c}">${ok ? (d.settings.theme === id ? icon('check') : '') : icon('lock')}</i>${ok ? t : `Level ${lv}`}</button>`; }).join('')}</div></section>
     <section class="box"><h2>Klänge</h2><p class="cap top">So klingt die App, wenn sie dir vorspielt oder dich begleitet.</p><div class="cols snd">${SOUNDS.map(([id, t, lv]) => { const ok = levelFor(d.xp) >= lv; return `<button data-sn="${id}" ${ok ? '' : 'disabled'} aria-pressed="${d.settings.sound === id}"><i>${icon(ok ? (d.settings.sound === id ? 'check' : 'note') : 'lock')}</i>${ok ? t : `Level ${lv}`}</button>`; }).join('')}</div></section>`);
-  $('.set').onclick = settings; $$('[data-th]').forEach((b) => (b.onclick = () => { d.settings.theme = b.dataset.th; store.save(); theme(); render(); }));
+  $('.set').onclick = settings; $('[data-team]').onclick = () => who(true); $$('[data-th]').forEach((b) => (b.onclick = () => { d.settings.theme = b.dataset.th; store.save(); theme(); render(); }));
   $$('[data-sn]').forEach((b) => (b.onclick = () => { d.settings.sound = b.dataset.sn; store.save(); theme(); $$('[data-sn]').forEach((q) => { const on = q === b; q.setAttribute('aria-pressed', on); if (!q.disabled) q.firstChild.innerHTML = icon(on ? 'check' : 'note'); }); audio(); stopAll(); [60, 64, 67, 72].forEach((k, i) => playNote(k, { t: now() + .08 + i * .22, dur: .6, vel: .6 })); }));
-  concert($('.takes'));
+  concert($('.takes')); const gb = $('[data-gig]'); if (gb) gb.onclick = () => program(show);
   const ins = $('[data-inst]'); if (ins) ins.onclick = installApp; const sv = $('[data-save]'); if (sv) sv.onclick = async () => { if (await backup()) render(); };
+}
+/** Programm zusammenstellen: drei Lieder, die sitzen */
+function program(all) {
+  let set = shuffle(all).slice(0, 3); const mins = () => Math.max(1, Math.round(set.reduce((a, s) => a + compile(s).end * 60 / (s.bpm * tempoOf(s)), 0) / 60));
+  sheet('<h2>Dein Programm</h2><ol class="prog"></ol><p class="cap"></p><div class="row"><button class="btn ghost" data-mix>Neu mischen</button><button class="btn" data-go>Auf die Bühne</button></div>', (d, close) => {
+    const draw = () => { d.querySelector('.prog').innerHTML = set.map((s) => `<li><strong>${esc(s.title)}</strong>${esc(s.by)}</li>`).join(''); d.querySelector('.cap').textContent = `Dauert ungefähr ${plural(mins(), 'Minute', 'Minuten')}. Verspielt? Weiterspielen. Das merkt im Publikum fast niemand.`; };
+    d.querySelector('[data-mix]').hidden = all.length < 4; d.querySelector('[data-mix]').onclick = () => { set = shuffle(all).slice(0, 3); draw(); }; d.querySelector('[data-go]').onclick = () => { close(); gig(set); }; draw();
+  });
+}
+/** Tempo, das für dieses Lied schon geklappt hat */
+const tempoOf = (s) => Math.max(.6, Math.min(1, (store.d.songs[s.id]?.best || 70) / 100));
+function gig(set) {
+  activity(async (root, exit) => {
+    const { Player } = await import('./play.js'), res = [];
+    for (const [i, s] of set.entries()) {
+      root.innerHTML = '<div class="step introcard stagey"></div>'; let box = $('.step', root); const song = s.small && store.d.settings.small ? smallOf(s) : s;
+      await new Promise((ok) => { box.innerHTML = `<div class="txt big">${toni(i ? 'jubel' : 'froh', 'hop')}<small>${i ? 'Applaus! Weiter geht es mit' : 'Vorhang auf für'}</small><h2>${esc(s.title)}</h2><p>${esc(s.by)}, Stück ${i + 1} von ${set.length}</p></div><div class="foot"><button class="btn ghost" data-x>Abbrechen</button><button class="btn" data-g>Spielen</button></div>`; if (i) clap(1.6); $('[data-x]', box).onclick = exit; $('[data-g]', box).onclick = () => { stopAll(); ok(); }; });
+      if (!root.isConnected) return; box.className = 'step';
+      const r = await new Promise((ok) => new Player(box, { song, hands: s.r && s.l ? 'b' : undefined, mode: 'tempo', speed: tempoOf(s), view: store.d.settings.view, onExit: exit, onEnd: ok })); if (!root.isConnected) return;
+      saveSong(s, r); if (r.acc >= .8) bump('song'); res.push(r.acc);
+    }
+    const avg = res.reduce((a, b) => a + b, 0) / res.length; if (avg >= .5) store.d.gigs = (store.d.gigs || 0) + 1; store.save(); const gain = reward(70 * avg, 'gig');
+    root.innerHTML = '<div class="step result fin"></div>'; const box = $('.step', root);
+    box.innerHTML = `<div class="txt big mid">${toni(avg >= .5 ? 'jubel' : 'froh', 'hop')}<h2>${avg >= .9 ? 'Zugabe! Zugabe!' : avg >= .7 ? 'Das war ein Konzert' : 'Bis zum Schluss durchgezogen'}</h2><p>${avg >= .7 ? 'Und jetzt noch einmal vor echtem Publikum. Hol jemanden dazu.' : avg >= .5 ? 'Übe die Stücke noch einmal einzeln, dann klingt das nächste Konzert runder.' : 'Übe die Stücke noch einmal einzeln. Ab der Hälfte richtiger Töne zählt der Auftritt als Konzert.'}</p><div class="parts">${set.map((s, i) => `<div><span>${esc(s.title)}</span><b><i class="${res[i] >= .8 ? 'ok' : ''}" style="width:${Math.max(3, res[i] * 100)}%"></i></b></div>`).join('')}</div>${tiles([['Getroffen', Math.round(avg * 100), ' %', 'g'], ['Punkte', reward.sum, '', 'y']])}${gain}</div><div class="foot"><button class="btn" data-e>Verbeugen</button></div>`;
+    countUp(box); if (avg >= .5) { clap(3.5); confetti(root, 130); } $('[data-e]', box).onclick = () => { stopAll(); closing(box, exit); };
+  });
 }
 /** Aufnahmen anhören und löschen */
 async function concert(el) {
@@ -399,7 +453,7 @@ async function concert(el) {
 /** Nach sieben Übetagen, danach etwa monatlich */
 const needBackup = () => { const d = store.d, n = Object.values(d.days).filter((s) => s >= 60).length; return n >= 7 && (!d.saved || d.saved < dayKey(daysAgo(30))); };
 async function backup() {
-  const file = new File([store.export()], `tastatour-${dayKey()}.json`, { type: 'application/json' }), ok = () => { store.d.saved = dayKey(); store.save(); toast('Gesichert. Heb die Datei gut auf.'); return true; };
+  const file = new File([store.export()], `tastatour-${store.many && store.d.name ? store.d.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-') + '-' : ''}${dayKey()}.json`, { type: 'application/json' }), ok = () => { store.d.saved = dayKey(); store.save(); toast('Gesichert. Heb die Datei gut auf.'); return true; };
   try { if ((isIOS || isAndroid) && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return ok(); } } catch (e) { if (e.name === 'AbortError') return false; }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return ok();
 }
@@ -415,9 +469,9 @@ function settings() {
     <label class="f">Begleitung beim Spielen<select id="ba">${[['auto', 'Nur ohne Mikrofon'], ['on', 'Immer, ich trage Kopfhörer'], ['off', 'Aus']].map(([v, t]) => `<option value="${v}" ${v === s.band ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="f">Akkordnamen<select id="sy">${[['de', 'Deutsch: H und B'], ['intl', 'International: B und Bb']].map(([v, t]) => `<option value="${v}" ${v === s.symbols ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     ${sw('metronome', 'Metronom', 'Klick beim Spielen im Takt')}${sw('unlock', 'Alle Lektionen öffnen', 'Für Fortgeschrittene')}${sw('strict', 'Oktave genau nehmen', 'Ein C an falscher Stelle zählt dann nicht')}
-    <h3>Sicherung</h3><p class="cap">Dein Fortschritt wird laufend auf diesem Gerät gespeichert. Für ein neues Handy brauchst du eine Sicherung.${store.d.saved ? ` Letzte Sicherung: ${store.d.saved.split('-').reverse().join('.')}` : ''}</p><div class="row"><button class="btn ghost" id="ex">Sichern</button><label class="btn ghost">Laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div>
+    <h3>Sicherung</h3><p class="cap">Dein Fortschritt wird laufend auf diesem Gerät gespeichert. Für ein neues Handy brauchst du eine Sicherung.${store.many ? ` Gesichert wird nur ${esc(store.d.name || 'dieser Spieler')}, die anderen sichern ihren Stand selbst.` : ''}${store.d.saved ? ` Letzte Sicherung: ${store.d.saved.split('-').reverse().join('.')}` : ''}</p><div class="row"><button class="btn ghost" id="ex">Sichern</button><label class="btn ghost">Laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div>
     <h3>Einstufung</h3><p class="cap">Du kannst mehr, als der Lernpfad glaubt? Mach den Test und überspring, was schon sitzt.</p><button class="btn ghost" id="pt">Einstufungstest</button>
-    <button class="link" id="bf" hidden>Stand vor dem letzten Laden zurückholen</button><button class="link danger" id="rs">Fortschritt löschen</button><div class="foot fin-s"><button class="btn" id="ok">Fertig</button></div>`, (d, close) => {
+    <button class="link" id="bf" hidden>Stand vor dem letzten Laden zurückholen</button><button class="link danger" id="rs">${store.many ? 'Diesen Spieler löschen' : 'Fortschritt löschen'}</button><div class="foot fin-s"><button class="btn" id="ok">Fertig</button></div>`, (d, close) => {
     const q = (i) => d.querySelector(i);
     q('#ok').onclick = close; q('#ba').onchange = (e) => { s.band = e.target.value; store.save(); }; q('#sy').onchange = (e) => { s.symbols = e.target.value; store.save(); theme(); };
     q('#nm').onchange = (e) => { store.d.name = e.target.value.trim(); store.save(); };
@@ -426,7 +480,7 @@ function settings() {
     d.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { s[c.dataset.c] = c.checked; store.save(); }));
     q('#ex').onclick = backup; store.before().then((b) => { const x = q('#bf'); if (!b || !x) return; x.hidden = false; x.onclick = () => { const p = store.peek(JSON.stringify(b)); askLoad('Früheren Stand zurückholen?', p.neu, p.alt, 'Der jetzige Stand wird dafür aufgehoben. Du kannst also wieder zurück.', async () => { try { await store.import(b); close(); theme(); render(); toast('Früherer Stand ist zurück.'); } catch { toast('Der Speicher ist voll. Es hat sich nichts geändert.'); } }); }; }); q('#pt').onclick = () => { close(); placement(); };
     q('#im').onchange = (e) => restore(e.target.files[0], close);
-    q('#rs').onclick = (e) => { if (e.target.dataset.sure) { Promise.all([store.reset(), dropTakes()]).then(() => { close(); theme(); welcome(); }); } else { e.target.dataset.sure = 1; e.target.textContent = 'Wirklich alles löschen, auch deine Aufnahmen? Noch mal tippen.'; } };
+    q('#rs').onclick = (e) => { if (e.target.dataset.sure) { dropTakes().then(() => (store.many ? store.leave() : store.reset())).then(() => { if (store.stale) return; close(); theme(); welcome(); }); } else { e.target.dataset.sure = 1; e.target.textContent = store.many ? `Wirklich alles von ${store.d.name || 'diesem Spieler'} löschen? Noch mal tippen.` : 'Wirklich alles löschen, auch deine Aufnahmen? Noch mal tippen.'; } };
     d.addEventListener('close', () => app.classList.contains('home') && store.d.ready && render());
   });
 }
@@ -437,13 +491,20 @@ async function restore(file, close) {
   if (!p.alt || (!p.alt.xp && !p.alt.lessons)) return go(); askLoad('Sicherung laden?', p.neu, p.alt, 'Dein jetziger Stand wird ersetzt. Du kannst ihn danach in den Einstellungen zurückholen.', go);
 }
 function askLoad(title, neu, alt, text, go) {
-  const row = (t, x) => `<div><dt>${t}</dt><dd>${plural(x.lessons, 'Lektion', 'Lektionen')}, ${x.xp} Punkte</dd><dd>${x.day ? `zuletzt geübt am ${x.day.split('-').reverse().join('.')}` : 'noch nicht geübt'}</dd></div>`;
-  sheet(`<h2>${title}</h2><dl class="cmp">${row('Aus der Sicherung', neu)}${row('Jetzt auf diesem Gerät', alt)}</dl><p class="cap">${text}</p><div class="row"><button class="btn ghost" data-no>Abbrechen</button><button class="btn" data-ok>Ersetzen</button></div>`, (d, close) => { d.querySelector('[data-no]').onclick = close; d.querySelector('[data-ok]').onclick = () => { close(); go(); }; });
+  const row = (t, x) => `<div><dt>${t}</dt>${x.name ? `<dd><strong>${esc(x.name)}</strong></dd>` : ''}<dd>${plural(x.lessons, 'Lektion', 'Lektionen')}, ${x.xp} Punkte</dd><dd>${x.day ? `zuletzt geübt am ${x.day.split('-').reverse().join('.')}` : 'noch nicht geübt'}</dd></div>`;
+  sheet(`<h2>${title}</h2><dl class="cmp">${row('Aus der Sicherung', neu)}${row('Jetzt auf diesem Gerät', alt)}</dl>${neu.name && alt.name && neu.name !== alt.name ? `<p class="warn">Achtung, die Sicherung gehört ${esc(neu.name)}. Gerade spielt ${esc(alt.name)}.</p>` : ''}<p class="cap">${text}</p><div class="row"><button class="btn ghost" data-no>Abbrechen</button><button class="btn" data-ok>Ersetzen</button></div>`, (d, close) => { d.querySelector('[data-no]').onclick = close; d.querySelector('[data-ok]').onclick = () => { close(); go(); }; });
+}
+// ——— Wer spielt? Jeder auf diesem Gerät hat einen eigenen Fortschritt
+async function who(back) {
+  const l = await store.players(), T = (id) => (THEMES.find((t) => t[0] === id) || THEMES[0])[3], go = async (id) => { if (id === store.me) { store.choose(); theme(); render(); if (!back) weekRecap(); return; } try { await store.play(id); } catch { toast('Der Speicher ist voll. Ein weiterer Spieler passt gerade nicht hinein.'); } };
+  shell(''); app.className = 'full'; app.innerHTML = `<div class="screen players"><header class="top">${back ? `<button class="ic" data-back aria-label="Zurück">${icon('back')}</button>` : ''}</header><div class="txt"><h1>Wer spielt?</h1><p>${l.length > 1 ? 'Jeder hat seinen eigenen Lernweg.' : 'Leg für jeden, der hier mitlernt, einen eigenen Spieler an. Lernweg, Lieder und Punkte bleiben getrennt.'}</p></div>
+    <div class="team">${l.map((p, i) => `<button data-p="${esc(p.id)}"><i style="background:${T(p.theme)}">${toni('froh')}</i><strong>${p.name ? esc(p.name) : `Spieler ${i + 1}`}</strong><small>Level ${levelFor(p.xp)}</small></button>`).join('')}${l.length < 8 ? `<button data-new><i class="add">${icon('plus')}</i><strong>Neu</strong><small>Spieler anlegen</small></button>` : ''}</div></div>`;
+  if (back) $('[data-back]').onclick = render; $$('[data-p]').forEach((b) => (b.onclick = () => go(b.dataset.p))); const n = $('[data-new]'); if (n) n.onclick = () => go();
 }
 // ——— Erster Start
 function welcome() {
-  app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="logo"><div class="keysbox"></div></div><div class="txt">${toni('froh', 'hop')}<h1>Tastatour</h1><p>Hallo, ich bin Toni. In ein paar Minuten spielst du dein erstes Lied.</p></div>${(isIOS || isAndroid) && !isApp() ? `<button class="tip" data-inst>${inApp ? `<strong>Öffne mich lieber in ${isIOS ? 'Safari' : 'Chrome'}</strong>Hier fehlt mir einiges. Ich zeig dir, wie.` : '<strong>Leg mich zuerst auf deinen Home-Bildschirm</strong>Dann bleibt dein Fortschritt sicher. Ich zeig dir, wie.'}</button>` : ''}<div class="foot col"><button class="btn">Los geht’s</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>`;
-  $('#im').onchange = (e) => restore(e.target.files[0]); const tp = $('[data-inst]'); if (tp) tp.onclick = installApp;
+  app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="logo"><div class="keysbox"></div></div><div class="txt">${toni('froh', 'hop')}<h1>Tastatour</h1><p>Hallo, ich bin Toni. In ein paar Minuten spielst du dein erstes Lied.</p></div>${(isIOS || isAndroid) && !isApp() ? `<button class="tip" data-inst>${inApp ? `<strong>Öffne mich lieber in ${isIOS ? 'Safari' : 'Chrome'}</strong>Hier fehlt mir einiges. Ich zeig dir, wie.` : '<strong>Leg mich zuerst auf deinen Home-Bildschirm</strong>Dann bleibt dein Fortschritt sicher. Ich zeig dir, wie.'}</button>` : ''}<div class="foot col"><button class="btn">Los geht’s</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label>${store.many ? '<button class="link" data-other>Jemand anders spielt</button>' : ''}</div></div>`;
+  const ot = $('[data-other]'); if (ot) ot.onclick = () => who(false); $('#im').onchange = (e) => restore(e.target.files[0]); const tp = $('[data-inst]'); if (tp) tp.onclick = installApp;
   const k = new Keys($('.keysbox'), 60, 71, { names: false }); [60, 64, 67].forEach((m, i) => setTimeout(() => k.mark(m, i % 2 ? 'l' : 'r'), 300 + i * 220));
   $('.btn').onclick = () => { audio(); pickInput(); };
 }
@@ -503,7 +564,7 @@ async function micTest(done) {
     const nudge = () => { clearTimeout(late); late = setTimeout(() => { if (fb.isConnected && n < 3) { fb.textContent = 'Ich höre dich noch nicht gut. Dreh das Keyboard lauter oder leg das Handy näher heran.'; nudge(); } }, 8000); };
     let n = 0; const bar = $('.meter i'), h = $('.heard');
     off = input.onHeard(({ midi: m, level }) => { if (!bar.isConnected) return off(); bar.style.width = Math.min(100, Math.sqrt(level) * 220) + '%'; if (m != null) h.textContent = nameOf(m); });
-    const ask = () => input.expect([60], { hit: () => { if (++n < 3) { fb.textContent = `Gehört. Noch ${3 - n}-mal.`; nudge(); return ask(); } clearTimeout(late); off(); chime(); fb.textContent = 'Perfekt, ich höre dich gut.'; const b = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Los geht’s' }); b.onclick = () => done(); $('.foot').prepend(b); $('[data-s]').remove(); }, wrong: (m) => (fb.textContent = `Das war ${nameOf(m)}. Such das C.`) });
+    const ask = () => input.expect([60], { hit: () => { if (++n < 3) { fb.textContent = `Gehört. Noch ${3 - n}-mal.`; nudge(); return ask(); } clearTimeout(late); off(); chime(); const tn = store.d.settings.tune; fb.textContent = 'Perfekt, ich höre dich gut.' + (Math.abs(tn) > 11 ? ` Dein Klavier ist etwas zu ${tn < 0 ? 'tief' : 'hoch'} gestimmt. Ich habe mich darauf eingestellt.` : ''); const b = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Los geht’s' }); b.onclick = () => done(); $('.foot').prepend(b); $('[data-s]').remove(); }, wrong: (m) => (fb.textContent = `Das war ${nameOf(m)}. Such das C.`) });
     ask(); nudge();
   };
 }
@@ -532,7 +593,7 @@ store.other = () => {
   const b = Object.assign(document.createElement('button'), { className: 'again-mic two', textContent: 'Tastatour läuft in einem anderen Fenster. Tippen, um hier weiterzumachen.' }); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.body.append(b); b.onclick = () => location.reload();
 };
 theme(); const known = await store.rescue(); theme();
-if (known) { try { render(); weekRecap(); } catch (e) { console.error(e); trouble(); } } else welcome();
+if (known && store.many && !store.chosen) who(false); else if (known) { try { render(); weekRecap(); } catch (e) { console.error(e); trouble(); } } else welcome();
 /** Notausgang, falls der gespeicherte Stand die App zum Stolpern bringt */
 function trouble() {
   app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="txt">${toni('oh')}<h1>Da ist etwas verrutscht</h1><p>Dein Fortschritt lässt sich gerade nicht anzeigen. Er ist noch gespeichert. Lade die App neu oder nimm eine Sicherung.</p></div><div class="foot col"><button class="btn" data-re>Neu laden</button><button class="btn ghost" data-ex>Stand sichern</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>`;

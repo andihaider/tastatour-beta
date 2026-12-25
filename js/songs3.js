@@ -32,9 +32,9 @@ function left(h, how) {
   }).join(' ')).join(' | ');
 }
 /** Akkordnamen auf Schläge verteilt */
-const names = (h) => h.split('|').map((b) => { const p = parts(b); return p[0][0] === '-' ? '-' : p.length === 1 ? p[0][0] : p.flatMap(([c, d]) => Array(d).fill(c)).join(' '); }).join(' | ');
-const song = ({ h, how = 'block', ...o }) => ({ ...o, r: fingers(o.r, o.unit), l: o.l || left(h, how), ...(h ? { sym: names(h) } : {}) });
-const one = (o) => ({ ...o, ...(o.r ? { r: fingers(o.r) } : {}) });
+const names = (h) => h.split('|').map((b) => { const p = parts(b); return p[0][0] === '-' ? '-' : p.length === 1 ? p[0][0] : p.flatMap(([c, d]) => Array(d * (p.every(([, x]) => x % 1 === 0) ? 1 : 2)).fill(c)).join(' '); }).join(' | ');
+export const song = ({ h, how = 'block', ...o }) => ({ ...o, r: fingers(o.r, o.unit), l: o.l || left(h, how), ...(h ? { sym: names(h) } : {}) });
+export const one = (o) => ({ ...o, ...(o.r ? { r: fingers(o.r) } : {}) });
 
 const LB = 'g4:1.5 a4:.5 g4 f4 | e4 f4 g4:2 | d4 e4 f4:2 | e4 f4 g4:2 | g4:1.5 a4:.5 g4 f4 | e4 f4 g4:2 | d4:2 g4:2 | e4 c4:3', TET = 'e5 b4:.5 c5:.5 d5 c5:.5 b4:.5 | a4 a4:.5 c5:.5 e5 d5:.5 c5:.5 | b4:1.5 c5:.5 d5 e5 | c5 a4 a4:2 | r:.5 d5 f5:.5 a5 g5:.5 f5:.5 | e5:1.5 c5:.5 e5 d5:.5 c5:.5 | b4 b4:.5 c5:.5 d5 e5 | c5 a4 a4:2', TETH = 'E:4 | Am:4 | E:4 | Am:4 | Dm:4 | C:4 | E:4 | Am:4';
 const AUG = 'd5 e5:.5 d5:.5 c5 | b4 g4 g4 | a4 d4 d4 | b4 g4 g4 | d5 e5:.5 d5:.5 c5 | b4 g4 g4 | a4:2 d4 | g4:3', DECK = 'c5:1.5 bb4:.5 a4 g4 | f4 g4 a4 f4 | g4:.5 a4:.5 bb4:.5 g4:.5 a4:1.5 g4:.5 | f4 e4 f4:2';
