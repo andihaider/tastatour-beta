@@ -23,7 +23,7 @@ export const STAGES = [
       { t: 'info', title: 'Jeder Finger hat eine Nummer', text: 'Der Daumen ist die 1, der kleine Finger die 5. Das gilt für beide Hände. Über den Noten zeigt dir eine kleine Zahl, welcher Finger dran ist.', pic: { k: 'hands' } },
       { t: 'quiz', q: 'Welcher Finger ist die 3?', a: ['Der Mittelfinger', 'Der Daumen', 'Der Ringfinger'], why: 'Vom Daumen aus gezählt: 1, 2, 3. Das ist der Mittelfinger.' },
       { t: 'info', title: 'So sitzt deine Hand', text: 'Lass den Arm locker hängen und leg die Hand dann auf die Tasten, als läge ein kleiner Ball darunter. Die Finger sind rund, du spielst mit den Kuppen. Schultern unten lassen.', pic: { k: 'ball' } },
-      { t: 'info', title: 'Daumen aufs C', text: 'Leg den Daumen der rechten Hand aufs mittlere C. Die anderen Finger liegen daneben, jeder auf seiner Taste.', pic: { k: 'keys', lo: 'c4', hi: 'b4', fingers: { c4: 1, d4: 2, e4: 3, f4: 4, g4: 5 } } },
+      { t: 'info', title: 'Daumen aufs C', text: 'Leg den Daumen der rechten Hand aufs mittlere C. Die anderen Finger liegen daneben, jeder auf seiner Taste.', pic: { k: 'hand', seq: "c4'1 d4'2 e4'3 f4'4 g4'5 f4'4 e4'3 d4'2 c4'1" } },
       seq("c4 c4 c4:2 | d4 d4 d4:2 | e4 e4 e4:2", { title: 'Finger 1, 2 und 3' }),
     ] },
     { id: 'cde', title: 'C, D und E', steps: [
@@ -98,7 +98,7 @@ export const STAGES = [
       { t: 'read', notes: [...C5, 'a4', 'b4', 'c5'], n: 12 },
     ] },
     { id: 'entchen', title: 'Alle meine Entchen', steps: [
-      { t: 'info', title: 'Die Hand darf wandern', text: 'Für das A rückt deine Hand einen Schritt nach rechts: Finger 5 spielt jetzt A, Finger 4 das G. Schau auf die kleinen Zahlen.', pic: { k: 'keys', lo: 'c4', hi: 'b4', fingers: { d4: 1, e4: 2, f4: 3, g4: 4, a4: 5 } } },
+      { t: 'info', title: 'Die Hand darf wandern', text: 'Für das A rückt deine Hand einen Schritt nach rechts: Finger 5 spielt jetzt A, Finger 4 das G. Schau auf die kleinen Zahlen.', pic: { k: 'hand', seq: "d4'1 e4'2 f4'3 g4'4 a4'5 g4'4 f4'3 e4'2 d4'1" } },
       { t: 'listen', song: 'entchen' },
       { t: 'play', song: 'entchen', mode: 'wait' },
       { t: 'play', song: 'entchen', mode: 'tempo', speed: .75 },
@@ -126,7 +126,7 @@ export const STAGES = [
   ] },
   { title: 'Die linke Hand', text: 'Bassschlüssel und tiefe Töne', lessons: [
     { id: 'links', title: 'Links liegt gespiegelt', steps: [
-      { t: 'info', title: 'Der kleine Finger beginnt', text: 'Leg den kleinen Finger der linken Hand auf das C links vom mittleren C. Der Daumen landet auf dem G.', pic: { k: 'keys', lo: 'c3', hi: 'c4', fingers: { c3: 5, d3: 4, e3: 3, f3: 2, g3: 1 }, left: true } },
+      { t: 'info', title: 'Der kleine Finger beginnt', text: 'Leg den kleinen Finger der linken Hand auf das C links vom mittleren C. Der Daumen landet auf dem G.', pic: { k: 'hand', left: true, seq: "c3'5 d3'4 e3'3 f3'2 g3'1 f3'2 e3'3 d3'4 c3'5" } },
       { t: 'find', title: 'Mit links: Finde die Taste', notes: ['c3', 'g3', 'e3', 'd3', 'f3', 'c3'], show: 'late', hand: 'l' },
       seq('', { l: 'c3 d3 e3 f3 | g3 f3 e3 d3 | c3:4', title: 'Einmal hoch und runter' }),
       { t: 'play', song: 'links1', mode: 'wait' },
@@ -189,18 +189,18 @@ export const STAGES = [
   ] },
   { title: 'Akkorde', text: 'Drei Töne, und es klingt nach Band', lessons: [
     { id: 'cdur', title: 'Dein erster Akkord', steps: [
-      { t: 'info', title: 'C-Dur: eine drücken, eine auslassen', text: 'C, E und G zusammen ergeben C-Dur. Links spielst du ihn mit den Fingern 5, 3 und 1. Drück alle drei gleichzeitig und gleich stark.', pic: { k: 'keys', lo: 'c3', hi: 'c4', fingers: { c3: 5, e3: 3, g3: 1 }, left: true } },
+      { t: 'info', title: 'C-Dur: eine drücken, eine auslassen', text: 'C, E und G zusammen ergeben C-Dur. Links spielst du ihn mit den Fingern 5, 3 und 1. Drück alle drei gleichzeitig und gleich stark.', pic: { k: 'hand', left: true, seq: "c3'5 e3'3 g3'1 c3+e3+g3:2'531" } },
       seq('', { l: "c3 e3 g3:2 | c3+e3+g3:4'531 | c3+e3+g3:2'531 c3+e3+g3:2'531", title: 'Erst einzeln, dann zusammen' }),
       { t: 'quiz', q: 'Welche Töne hat C-Dur?', tip: 'Zwischen den Tönen bleibt immer eine weiße Taste frei.', a: ['C, E, G', 'C, D, E', 'C, F, G'], why: 'Immer eine weiße Taste auslassen: C, E, G.' },
     ] },
     { id: 'fgdur', title: 'F-Dur und G-Dur', steps: [
-      { t: 'info', title: 'Kurze Wege statt Sprünge', text: 'F-Dur besteht aus F, A und C. Damit die Hand kaum wandern muss, bleibt das C unten: C, F, A.', pic: { k: 'keys', lo: 'c3', hi: 'c4', fingers: { c3: 5, f3: 2, a3: 1 }, left: true } },
+      { t: 'info', title: 'Kurze Wege statt Sprünge', text: 'F-Dur besteht aus F, A und C. Damit die Hand kaum wandern muss, bleibt das C unten: C, F, A.', pic: { k: 'hand', left: true, seq: "c3'5 f3'2 a3'1 c3+f3+a3:2'521" } },
       seq('', { l: "c3+e3+g3:2'531 c3+f3+a3:2'521 | c3+e3+g3:4'531", title: 'C-Dur und F-Dur' }),
-      { t: 'info', title: 'G-Dur gleich nebenan', text: 'G-Dur besteht aus G, H und D. Der kleine Finger rutscht vom C einen halben Schritt nach links aufs H.', pic: { k: 'keys', lo: 'b2', hi: 'c4', fingers: { b2: 5, d3: 2, g3: 1 }, left: true } },
+      { t: 'info', title: 'G-Dur gleich nebenan', text: 'G-Dur besteht aus G, H und D. Der kleine Finger rutscht vom C einen halben Schritt nach links aufs H.', pic: { k: 'hand', left: true, seq: "b2'5 d3'2 g3'1 b2+d3+g3:2'521" } },
       seq('', { l: "c3+e3+g3:2'531 b2+d3+g3:2'521 | c3+e3+g3:2'531 c3+f3+a3:2'521 | b2+d3+g3:2'521 c3+e3+g3:2'531", title: 'Drei Akkorde im Wechsel' }),
     ] },
     { id: 'pop', title: 'Vier Akkorde für hundert Lieder', steps: [
-      { t: 'info', title: 'a-Moll macht es melancholisch', text: 'A, C und E ergeben a-Moll. Zusammen mit C, G und F hast du jetzt die vier Akkorde, auf denen unzählige Popsongs stehen: C, G, a-Moll, F.', pic: { k: 'keys', lo: 'c3', hi: 'c4', fingers: { c3: 5, e3: 2, a3: 1 }, left: true } },
+      { t: 'info', title: 'a-Moll macht es melancholisch', text: 'A, C und E ergeben a-Moll. Zusammen mit C, G und F hast du jetzt die vier Akkorde, auf denen unzählige Popsongs stehen: C, G, a-Moll, F.', pic: { k: 'hand', left: true, seq: "c3'5 e3'2 a3'1 c3+e3+a3:2'521" } },
       { t: 'listen', song: 'pop' },
       { t: 'play', song: 'pop', mode: 'wait', hands: 'l' },
       { t: 'play', song: 'pop', mode: 'tempo', hands: 'l', speed: .7 },

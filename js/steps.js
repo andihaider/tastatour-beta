@@ -1,5 +1,5 @@
 // Lektionsschritte und Trainer
-import { handView } from './handbild.js';
+import { handView, handOver, canShow } from './handbild.js';
 import { hue, veil } from './look.js';
 import { midi, nameOf, nameP, spell, pcOf, compile, eventsOf, chordTones, scaleTones, write, keyName } from './theory.js';
 import { snippet, drawScore, fit, COL, redraw, headWidth, xScale } from './draw.js';
@@ -244,8 +244,8 @@ export function repair(root, o, ctx, [a, b]) {
       tries++; const good = r.acc >= .9; if (good) ok++; else if (mode === 'tempo') slow = Math.max(.4, slow - .08);
       const fin = ok >= need; if (fin) chime();
       root.className = 'step result'; root.innerHTML = `<div class="txt big mid">${toni(good ? 'jubel' : 'denkt', 'hop')}<small>Werkstatt, ${name}</small><h2>${fin ? 'Stelle repariert' : good ? ['', 'Einmal sauber', 'Zweimal sauber'][ok] : 'Noch nicht ganz'}</h2><p>${fin ? 'Dreimal sauber, das bleibt hängen. Morgen frage ich sie noch einmal ab.' : good ? (ok === 1 && mode === 'wait' ? 'Jetzt dieselbe Stelle langsam im Takt.' : 'Genau so noch einmal.') : mode === 'tempo' ? 'Ich mache es etwas langsamer. Schau schon vorher auf die Tasten.' : 'Ganz langsam. Erst greifen, dann drücken.'}</p><div class="pearls big">${Array.from({ length: need }, (_, i) => `<i class="${i < ok ? 'ok' : ''}"></i>`).join('')}</div></div>
-        <div class="foot col"><button class="btn" data-g>${fin ? 'Zurück ins Stück' : 'Weiter'}</button>${fin ? '' : '<button class="link" data-x>Genug davon</button>'}</div>`;
-      root.querySelector('[data-g]').onclick = () => (fin ? done(true) : go(ok || tries > 2 ? 'tempo' : 'wait')); const x = root.querySelector('[data-x]'); if (x) x.onclick = () => done(false);
+        <div class="foot col"><button class="btn" data-g>${fin ? 'Zurück ins Stück' : 'Weiter'}</button>${fin ? '' : `<div class="lk">${!good && canShow(o.song) ? '<button class="link" data-f>Finger ansehen</button>' : ''}<button class="link" data-x>Genug davon</button></div>`}</div>`;
+      root.querySelector('[data-g]').onclick = () => (fin ? done(true) : go(ok || tries > 2 ? 'tempo' : 'wait')); const x = root.querySelector('[data-x]'); if (x) x.onclick = () => done(false); const f = root.querySelector('[data-f]'); if (f) f.onclick = () => handOver(o.song, a, b, o.hands);
     } }); };
     go('wait');
   });
@@ -303,12 +303,12 @@ export function practise(root, o, ctx) {
       }
       root.className = 'step result';
       root.innerHTML = `<div class="txt big mid">${toni(r.acc >= .8 ? 'jubel' : r.acc >= .4 ? 'froh' : 'denkt', 'hop')}${saved?.stars !== undefined ? stars(saved.stars, saved.gain) : ''}<h2>${praise(pct)}</h2>${off ? `<p>${off}</p>` : ''}${r.touch ? `<p class="feel">${icon('hands')}<span>${r.touch.t}</span></p>` : ''}${saved?.next ? `<p class="nxt">${saved.next}</p>` : ''}${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ...(r.best > 2 ? [['Beste Serie', r.best, '', 'r']] : []), ...(saved?.points ? [['Punkte', saved.points, '', 'y']] : [])])}
-        ${errs.length > 1 ? `<div class="bars" role="img" aria-label="Fehler pro Takt: ${errs.map((e, i) => (e ? `Takt ${r.from + i + 1}: ${e}` : '')).filter(Boolean).join(', ') || 'keine'}">${errs.map((e, i) => `<i class="${e ? (e > 1 ? 'bad' : 'half') : 'ok'}"><span>${r.from + i + 1}</span></i>`).join('')}</div>` : ''}${look ? '<button class="link" data-v>Wo hat es gehakt?</button>' : ''}</div>
+        ${errs.length > 1 ? `<div class="bars" role="img" aria-label="Fehler pro Takt: ${errs.map((e, i) => (e ? `Takt ${r.from + i + 1}: ${e}` : '')).filter(Boolean).join(', ') || 'keine'}">${errs.map((e, i) => `<i class="${e ? (e > 1 ? 'bad' : 'half') : 'ok'}"><span>${r.from + i + 1}</span></i>`).join('')}</div>` : ''}<div class="lk">${look ? '<button class="link" data-v>Wo hat es gehakt?</button>' : ''}${spot && r.acc < .97 && canShow(o.song) ? '<button class="link" data-f>Finger ansehen</button>' : ''}</div></div>
         <div class="foot col">${hard && !slowly && r.acc < .85 ? '<button class="btn" data-h>Schwere Stelle reparieren</button>' : slowly ? `<button class="btn" data-s>${r.speed > .55 ? 'Langsamer versuchen' : 'In Ruhe üben'}</button>` : up ? `<button class="btn" data-u>${up[0]}</button>` : ''}<div class="row"><button class="btn ghost" data-a>Noch mal</button><button class="btn ${(hard && r.acc < .85) || slowly || up ? 'ghost' : ''}" data-n>${o.flow ? 'Fertig' : 'Weiter'}</button></div>${hard && r.acc >= .85 ? '<button class="link" data-h>Schwere Stelle üben</button>' : ''}</div>`;
       countUp(root); if (r.acc >= .8) { fanfare(r.acc >= .95 ? 3 : 2); if (r.acc >= .95 || saved?.gain) confetti(root.parentElement, 60); }
       const q = (k, f) => { const b = root.querySelector(`[data-${k}]`); if (b) b.onclick = f; };
       const fix = async (at) => { stopAll(); const ok = await repair(root, { ...o, mode: undefined, view: o.view === 'blind' ? 'sheet' : o.view }, ctx, at); if (!root.isConnected) return; if (ok) remember(o.song, r.hands, at, true); start(last); };
-      q('h', () => fix(spot)); q('v', () => review(r, fix));
+      q('h', () => fix(spot)); q('f', () => handOver(o.song, spot[0], spot[1], r.hands)); q('v', () => review(r, fix));
       q('u', () => start(up[1]));
       q('s', () => start(r.speed > .55 ? { speed: Math.max(.4, r.speed * .75) } : { mode: 'wait' }));
       q('a', () => start({ mode: r.mode, speed: r.speed })); q('n', () => done({ score: best, result: full }));

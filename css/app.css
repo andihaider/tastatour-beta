@@ -373,3 +373,6 @@ dialog .btn.wide{width:100%;margin-top:18px}
 @media(orientation:landscape) and (max-height:520px){.hp{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto 1fr auto}.hp .hp-n,.hp.two .hp-n{grid-area:1/1/3/2;height:100%;min-height:0}.hp-h{grid-area:1/2/3/3;height:100%}.hp-c{grid-area:3/1/4/3;grid-template-columns:auto 1fr;align-items:center}.hp-s{grid-auto-flow:column}.hp .foot{grid-area:4/1/5/3;padding-block:6px}}
 .shelf{container-type:inline-size}.row1 li:nth-child(n+5),.row1.few li:nth-child(n+3){display:none}
 @container (min-width:538px){.songs.row1 li:nth-child(n){display:grid}.songs.row1 li:nth-child(n+4){display:none}}@container (min-width:710px){.songs.row1 li:nth-child(4){display:grid}}@container (min-width:882px){.songs.row1 li:nth-child(5){display:grid}}@container (min-width:1054px){.songs.row1 li:nth-child(6){display:grid}}
+.hp-d{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:inherit}.hp-d>.screen{height:100%}.lk{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px}.lk:empty{display:none}
+.introcard .txt .link{align-self:flex-start;margin-left:-10px}
+.hv-f i{display:flex;justify-content:center;gap:9px}.hv-f i:has(span+span){padding-inline:9px}.hv-f i span{display:block;text-align:center}

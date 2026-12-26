@@ -90,7 +90,7 @@ Dynamik|Wie laut oder leise gespielt wird.
 Enharmonik|Eine Taste, zwei Namen. Fis und Ges sind dieselbe Taste.
 Fermate|Ein Bogen mit Punkt. Der Ton darf länger klingen.
 Fine|Ende. Hier hörst du nach einem Da capo auf.
-Fingersatz|Die kleinen Zahlen über den Noten. 1 ist der Daumen, 5 der kleine Finger.
+Fingersatz|Die kleinen Zahlen über den Noten. 1 ist der Daumen, 5 der kleine Finger. Auf jeder Liedseite zeigt dir „Finger ansehen“, wie die Hand sich dabei bewegt.
 Form|Der Bauplan eines Stücks, zum Beispiel A-B-A.
 Forte|Laut: f. Sehr laut ist fortissimo: ff.
 Ganze Note|Dauert vier Schläge. Ein leerer Kopf ohne Hals.
@@ -161,6 +161,7 @@ Tritonus|Drei Ganztöne Abstand, zum Beispiel von F nach H. Klingt sehr gespannt
 Trugschluss|Nach der V kommt überraschend die vi statt der I.
 Umkehrung|Derselbe Akkord, aber mit einem anderen Ton ganz unten.
 Untersetzen|Der Daumen geht unter der Hand hindurch zur nächsten Taste.
+Vierhändig|Zwei Leute spielen an einem Klavier. Das geht hier mit „Zu zweit spielen“ im Training.
 Viertelnote|Dauert einen Schlag. Ein voller Kopf mit Hals.
 Violinschlüssel|Zeigt meistens die Noten der rechten Hand. Er kringelt sich um die Linie des G.
 Vorschlag|Eine kleine Note, die ganz kurz vor der Hauptnote erklingt.

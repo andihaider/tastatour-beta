@@ -36,11 +36,14 @@ export function plan(notes, left = false) {
     }
     arm.push([L.t - gap * .55, L.t + Math.min(next, 1) * .85, k]);
   });
-  const mix = (list, t, get) => { let v = get(lagen[0]); for (const [a, b, k] of list) { if (t <= a) break; v += (get(lagen[k]) - v) * soft((t - a) / Math.max(.02, b - a)); } return v; };
+  // Fertige Bewegungen überspringen, dann bleibt es auch bei sehr langen Stücken flüssig
+  const mix = (list, t, get) => { let i = 0; while (i < list.length && list[i][1] <= t && list[i][0] < t) i++; let v = get(lagen[i ? list[i - 1][2] : 0]); for (; i < list.length; i++) { const [a, b, k] = list[i]; if (t <= a) break; v += (get(lagen[k]) - v) * soft((t - a) / Math.max(.02, b - a)); } return v; };
   // In Pausen fällt die Hand locker zusammen
-  const loose = (t) => { const a = Math.max(-9, ...notes.filter((n) => n.t <= t + EPS).map((n) => n.t + n.dur)), b = Math.min(99, ...notes.filter((n) => n.t > t + EPS).map((n) => n.t)); return a > -9 && b - a > .3 && t > a && b < 99 ? soft((t - a) / .16) * soft((b - t - .05) / .2) * .75 : 0; };
-  return { end, lagen, at: (t) => ({ c: mix(arm, t, (L) => L.c), x: ((k, c) => REL.map((r, i) => { const x = mix(moves[i], t, (L) => L.x[i]); return x + (c + r * dir - x) * k; }))(loose(t), mix(arm, t, (L) => L.c)), black: REL.map((_, i) => mix(moves[i], t, (L) => L.black[i])),
-    down: REL.map((_, i) => { const leave = (n) => Math.min(n.t + n.dur, ...moves[i].filter((m) => m[0] > n.t).map((m) => m[0])); return Math.max(0, ...notes.filter((n) => n.finger === i + 1).map((n) => Math.min(soft((t - n.t + .05) / .06), 1 - soft((t - leave(n) + .06) / .06)))); }) }) };
+  const gaps = []; let far = null; for (const e of ev) { if (far !== null && e.t - far > .3) gaps.push([far, e.t]); far = Math.max(far ?? -9, ...e.n.map((n) => n.t + n.dur)); }
+  const loose = (t) => { for (const [a, b] of gaps) if (t > a && t < b) return soft((t - a) / .16) * soft((b - t - .05) / .2) * .75; return 0; };
+  const press = REL.map((_, i) => notes.filter((n) => n.finger === i + 1).map((n) => { let e = n.t + n.dur; for (const m of moves[i]) if (m[0] > n.t && m[0] < e) e = m[0]; return [n.t, e]; }));
+  const down = (l, t) => { let v = 0; for (const [a, e] of l) if (t > a - .05 && t < e) v = Math.max(v, Math.min(soft((t - a + .05) / .06), 1 - soft((t - e + .06) / .06))); return v; };
+  return { end, lagen, at: (t) => { const c = mix(arm, t, (L) => L.c), k = loose(t); return { c, x: REL.map((r, i) => { const x = mix(moves[i], t, (L) => L.x[i]); return x + (c + r * dir - x) * k; }), black: REL.map((_, i) => mix(moves[i], t, (L) => L.black[i])), down: press.map((l) => down(l, t)) }; } };
 }
 /** Tasten und Hände zeichnen. parts: [{ P, notes, left }], t in Schlägen, W: Breite einer weißen Taste, lo: erste sichtbare */
 function paint(ctx, w, h, W, lo, parts, t) {
@@ -79,7 +82,7 @@ function run(cv, parts, a, b, sec, room, tick) {
 export function handView(el, p) {
   const notes = parseVoice(p.make ? p.make() : p.seq, { hand: p.left ? 'l' : 'r', barBeats: 4 }).notes, P = plan(notes, p.left), box = document.createElement('div'); box.className = 'hv';
   const steps = []; for (const n of notes) { const s = steps.at(-1); if (s && Math.abs(s.t - n.t) < EPS) { s.f.push(n.finger); s.n.push(nameP(n.p)); } else steps.push({ t: n.t, f: [n.finger], n: [nameP(n.p)] }); }
-  box.innerHTML = `<canvas role="img" aria-label="Hand von oben: ${steps.map((s) => `${s.n.join(' und ')} mit Finger ${s.f.join(' und ')}`).join(', ')}"></canvas>${steps.length < 17 ? `<div class="hv-f" aria-hidden="true">${steps.map((s) => `<i>${s.n.join('<br>')}<b>${s.f.join('<br>')}</b></i>`).join('')}</div>` : ''}<button class="hv-b">Mit Ton ansehen</button>`; el.append(box);
+  box.innerHTML = `<canvas role="img" aria-label="Hand von oben: ${steps.map((s) => `${s.n.join(' und ')} mit Finger ${s.f.join(' und ')}`).join(', ')}"></canvas>${steps.length < 17 ? `<div class="hv-f" aria-hidden="true">${steps.map((s) => `<i>${s.n.map((x, j) => `<span>${x}<b>${s.f[j]}</b></span>`).join('')}</i>`).join('')}</div>` : ''}<button class="hv-b">Mit Ton ansehen</button>`; el.append(box);
   const chips = [...box.querySelectorAll('.hv-f i')], pic = el.classList.contains('pic'), room = () => (pic ? el.clientHeight - 36 - [...box.children].slice(1).reduce((s, x) => s + x.offsetHeight + 10, 0) : 1e3);
   const r = run(box.querySelector('canvas'), [{ P, notes, left: p.left }], 0, P.end, 60 / (p.bpm || 66), room, (t) => { const k = t === null ? -1 : steps.filter((q) => q.t <= t + .05).length - 1; chips.forEach((c, i) => c.classList.toggle('on', i === k)); });
   box.querySelector('button').onclick = r.play; return box;
@@ -88,8 +91,8 @@ const handOf = (c, h) => c.notes.filter((x) => x.hand === h && !x.tied && x.fing
 /** Hat das Stück für jede Hand einen vollständigen Fingersatz? */
 export const canShow = (song) => { const c = compile(song); return c.notes.length > 0 && c.notes.every((n) => n.tied || n.finger); };
 /** Ganzes Lied, Takt für Takt: oben laufen die Noten mit, darunter spielt die Hand */
-export function handPage(root, exit, song, start = 0) {
-  const c = compile(song), bars = c.voices[0].bars, two = !!(song.r && song.l), n = c.barBeats > 3.5 ? 2 : 3, o = { h: song.r ? 'r' : 'l', v: .5, at: Math.max(0, Math.min(start, c.bars - 1)) }, P = {}; let live = null; const part = (h) => (P[h] ||= ((notes) => ({ notes, left: h === 'l', P: plan(notes, h === 'l') }))(handOf(c, h)));
+export function handPage(root, exit, song, start = 0, spot = {}) {
+  const c = compile(song), bars = c.voices[0].bars, two = !!(song.r && song.l), wide = c.barBeats > 3.5 ? 2 : 3, n = spot.to >= start ? Math.min(wide, spot.to - start + 1) : wide, o = { h: spot.hands && (two || spot.hands !== 'b') ? spot.hands : song.r ? 'r' : 'l', v: .5, at: Math.max(0, Math.min(start, c.bars - 1)) }, P = {}; let live = null; const part = (h) => (P[h] ||= ((notes) => ({ notes, left: h === 'l', P: plan(notes, h === 'l') }))(handOf(c, h)));
   root.innerHTML = `<header class="top"><button class="ic" data-x aria-label="Zurück">${icon('back')}</button><strong class="ti">${esc(song.title)}</strong></header><div class="step hp"><canvas class="hp-n" aria-hidden="true"></canvas><div class="hp-h"><canvas role="img"></canvas></div>
     <div class="hp-c"><div class="hp-t"><button class="ic" data-l aria-label="Früher">${icon('back')}</button><strong aria-live="polite"></strong><button class="ic" data-r aria-label="Später">${icon('next')}</button></div><div class="hp-s">${two ? `<div class="seg" role="group" aria-label="Hand"><button data-h="l">Links</button><button data-h="r">Rechts</button><button data-h="b">Beide</button></div>` : ''}<div class="seg" role="group" aria-label="Tempo"><button data-v="0.35">Zeitlupe</button><button data-v="0.5">Langsam</button><button data-v="1">Original</button></div></div></div>
     <div class="foot"><button class="btn" data-g>Mit Ton ansehen</button></div></div>`;
@@ -101,4 +104,9 @@ export function handPage(root, exit, song, start = 0) {
     live = run(q('.hp-h canvas'), ps, a, b, 60 / (song.bpm * o.v), () => q('.hp-h').clientHeight - 4, (t) => { const { ctx, w, h } = fit(sheet), sp = o.h === 'b' ? Math.min(9.5, h / 25) : Math.min(11.5, h / 13.5), x0 = headWidth(sp, song.key) + sp * 2, px = (w - x0 - 12) / Math.max(b - a, 1), v = { hands: o.h, names: false, fingers: true, pos: a, px, x0, key: song.key, only: [o.at, last], plain: true }; if (t !== null) { ctx.fillStyle = veil(.42); ctx.beginPath(); ctx.roundRect(xScale(c, v, sp)(Math.max(a, t)) - 12, 3, 24, h - 6, 12); ctx.fill(); } drawScore(ctx, w, h, c, v); });
   };
   q('[data-l]').onclick = () => { o.at = Math.max(0, o.at - n); draw(); }; q('[data-r]').onclick = () => { o.at = Math.min(c.bars - 1, o.at + n); draw(); }; q('[data-g]').onclick = () => live.play(); all('[data-h]').forEach((x) => (x.onclick = () => { o.h = x.dataset.h; draw(); })); all('[data-v]').forEach((x) => (x.onclick = () => { o.v = +x.dataset.v; draw(); })); draw();
+}
+/** Dasselbe als eigene Ebene über einer laufenden Übung. Danach geht es dort weiter, wo man war */
+export function handOver(song, a = 0, b = a, hands) {
+  const d = document.createElement('dialog'); d.className = 'hp-d'; d.setAttribute('aria-label', 'Finger ansehen'); d.innerHTML = '<div class="screen"></div>'; stopAll(); document.body.append(d); d.onclose = () => { stopAll(); d.remove(); };
+  handPage(d.firstChild, () => d.close(), song, a, { to: b, hands }); d.showModal();
 }

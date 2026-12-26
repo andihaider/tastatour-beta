@@ -1,4 +1,5 @@
 // Übeplan-Bildschirme: Landkarte des Stücks, Üben in Abschnitten
+import { handOver } from './handbild.js';
 import { compile } from './theory.js';
 import { store } from './store.js';
 import { overview, nextUp, mark, letter, enough, PASS } from './parts.js';
@@ -40,14 +41,14 @@ export function partsPage(h) {
 /** Ein Abschnitt im Einzelnen: Noten, anhören, beliebigen Schritt wählen */
 function one(h, c0, x, again) {
   const song = h.play || h.song, c = compile(song), v = c.voices[0].bars, two = song.r && song.l;
-  sheet(`<h2>Abschnitt ${letter(x.no)}</h2><p class="cap"><span>${takte(x.a, x.b)}</span></p><div class="card rev"><canvas></canvas></div><div class="row"><button class="btn ghost" data-h>Anhören</button><button class="btn ghost" data-loop>Schleife</button></div><ol class="steps">${x.R.map((r, i) => `<li><button data-i="${i}" class="${i < x.n ? 'ok' : i === x.n ? 'cur' : ''}"><i>${i < x.n ? icon('check') : i + 1}</i>${r.t}${r.mode === 'tempo' ? `<small>${Math.round(r.speed * 100)} %</small>` : ''}</button></li>`).join('')}</ol>${x.n < x.R.length - 3 ? '<p class="cap">Kannst du das schon? Tipp direkt auf „Langsam im Takt“. Klappt es, gelten die Schritte davor als geschafft.</p>' : ''}`, (d, close) => {
+  sheet(`<h2>Abschnitt ${letter(x.no)}</h2><p class="cap"><span>${takte(x.a, x.b)}</span></p><div class="card rev"><canvas></canvas></div><div class="row"><button class="btn ghost" data-h>Anhören</button><button class="btn ghost" data-f>Finger</button><button class="btn ghost" data-loop>Schleife</button></div><ol class="steps">${x.R.map((r, i) => `<li><button data-i="${i}" class="${i < x.n ? 'ok' : i === x.n ? 'cur' : ''}"><i>${i < x.n ? icon('check') : i + 1}</i>${r.t}${r.mode === 'tempo' ? `<small>${Math.round(r.speed * 100)} %</small>` : ''}</button></li>`).join('')}</ol>${x.n < x.R.length - 3 ? '<p class="cap">Kannst du das schon? Tipp direkt auf „Langsam im Takt“. Klappt es, gelten die Schritte davor als geschafft.</p>' : ''}`, (d, close) => {
     const q = (s) => d.querySelector(s); d.classList.add('sec-d');
     requestAnimationFrame(() => redraw(q('canvas'), () => {
       const cv = q('canvas'), { ctx, w, h: H } = fit(cv), sp = two ? Math.min(9, H / 25) : Math.min(11, H / 14), key = song.key || 0, x0 = headWidth(sp, key) + sp * 2.2, small = Math.min(...c.notes.map((n) => n.dur)), fitN = Math.max(1, Math.min(x.b - x.a + 1, Math.floor((w - x0) / (c.barBeats * (small < .45 ? 54 : 32))))), b = x.a + fitN - 1, st = v[x.a].start; q('.cap span').textContent = takte(x.a, x.b) + (b < x.b ? `, im Bild ${takte(x.a, b)}` : '');
       drawScore(ctx, w, H, c, { hands: two ? 'b' : song.r ? 'r' : 'l', names: false, fingers: false, pos: st, px: (w - x0 - 8) / (v[b].start + v[b].len - st), x0, key, only: [x.a, b], plain: true });
     }));
     q('[data-h]').onclick = () => { stopAll(); const t0 = now() + .12, s = 60 / (song.bpm * .85); c.notes.filter((n) => n.bar >= x.a && n.bar <= x.b && !n.tied).forEach((n) => playNote(n.midi, { t: t0 + (n.t - v[x.a].start) * s, dur: (n.full || n.dur) * s * .95, vel: n.hand === 'r' ? .68 : .46 })); };
-    d.addEventListener('close', stopAll); q('[data-loop]').onclick = () => { stopAll(); close(); loop(h, { song: h.play || song, from: x.a, to: x.b, hands: x.R.at(-1).hands, speed: x.full ? .8 : .6 }, again); };
+    d.addEventListener('close', stopAll); q('[data-f]').onclick = () => handOver(song, x.a, x.b, x.R[Math.min(x.n, x.R.length - 1)].hands); q('[data-loop]').onclick = () => { stopAll(); close(); loop(h, { song: h.play || song, from: x.a, to: x.b, hands: x.R.at(-1).hands, speed: x.full ? .8 : .6 }, again); };
     d.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { const i = +b.dataset.i; stopAll(); close(); partsRun(h, { k: 'rung', x, i, ...x.R[i], a: x.a, b: x.b }, again); }));
   });
 }
@@ -61,8 +62,8 @@ export function partsRun(h, first, back) {
     const card = () => {
       const name = step.k === 'all' ? esc(song.title) : step.k === 'join' ? `${letter(step.j.x)} und ${letter(step.j.y)}` : `Abschnitt ${letter(step.x.no)}`;
       const tip = step.k === 'all' ? 'Alle Teile sitzen. Jetzt einmal ganz durch, langsam und ohne anzuhalten. Bei Fehlern spielst du einfach weiter.' : step.k === 'join' ? (step.small ? 'Beide Teile kannst du schon. Hier geht es nur um die Grenze dazwischen: Denk schon vor dem Taktstrich an den nächsten Griff.' : 'Der Übergang klappt. Spiel jetzt beide Abschnitte hintereinander.') : step.k === 'fresh' ? 'Das konntest du schon. Einmal auffrischen, dann bleibt es.' : step.mode === 'wait' ? (step.hands === 'b' ? 'Beide zusammen, so langsam du willst. Die App wartet auf dich.' : `Nur die ${HAND[step.hands]}. Achte auf die Fingerzahlen, dann wird es später leicht.`) : step.speed < .7 ? 'Jetzt mit Klick, aber langsam. Verspielt? Einfach weiterspielen.' : step.speed < .9 ? 'Gleiche Griffe, etwas mehr Zug.' : 'So schnell, wie es gedacht ist.';
-      box.className = 'step introcard'; box.innerHTML = `<div class="txt big">${toni('froh', 'hop')}<small>${name}, ${takte(step.a, step.b)}</small><h2>${step.k === 'fresh' ? 'Auffrischen' : step.t}</h2><p>${tip}</p></div><div class="foot"><button class="btn">Los geht’s</button></div>`;
-      box.querySelector('.btn').onclick = go;
+      box.className = 'step introcard'; box.innerHTML = `<div class="txt big">${toni('froh', 'hop')}<small>${name}, ${takte(step.a, step.b)}</small><h2>${step.k === 'fresh' ? 'Auffrischen' : step.t}</h2><p>${tip}</p>${step.k !== 'all' ? '<button class="link" data-f>Finger ansehen</button>' : ''}</div><div class="foot"><button class="btn">Los geht’s</button></div>`;
+      box.querySelector('.btn').onclick = go; const f = box.querySelector('[data-f]'); if (f) f.onclick = () => handOver(h.play || song, step.a, step.b, step.hands);
     };
     const go = () => {
       box.className = 'step'; const speed = step.mode === 'wait' ? 1 : Math.max(.4, step.speed - easy);
@@ -76,10 +77,10 @@ export function partsRun(h, first, back) {
       const o = overview(song, c), x = step.x && o.list.find((q) => q.key === step.x.key), nx = nextUp(song, c, x?.slow ? x.key : ''), newSlow = ok && x?.slow && step.k === 'rung' && step.i === x.R.length - 3, pct = Math.round(r.acc * 100);
       const h2 = !ok && !slowOk ? (pct >= 60 ? 'Fast' : 'Noch nicht ganz') : slowOk ? 'Langsam klappt es' : o.done && step.k !== 'fresh' ? 'Alles zusammengesetzt' : newSlow ? `${letter(x.no)} steht` : step.k === 'all' ? 'Einmal ganz durch' : step.k === 'join' ? (step.small ? 'Übergang sitzt' : 'Passt zusammen') : step.k === 'fresh' ? 'Sitzt noch' : 'Geschafft';
       const p = !ok && !slowOk ? (r.mode === 'tempo' ? `Ab ${PASS * 100} % geht es weiter. Ich mache es ein bisschen langsamer.` : `Ab ${PASS * 100} % geht es weiter. Lass dir mehr Zeit, erst greifen, dann drücken.`) : slowOk ? 'Und jetzt noch einmal im richtigen Tempo.' : nx.k === 'whole' ? 'Jetzt spielst du das ganze Stück.' : `Als Nächstes: ${stepText(nx)}`;
-      box.className = 'step result'; box.innerHTML = `<div class="txt big mid">${toni(ok || slowOk ? 'jubel' : 'denkt', 'hop')}<h2>${h2}</h2>${x ? pearls(x).replace('rung', 'rung big') : ''}<p>${p}</p>${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ['Stück', Math.round(o.part * 100), ' %', 'y']])}</div><div class="foot col"><button class="btn" data-g>${ok ? 'Weiter' : 'Noch mal'}</button><button class="link" data-e>Für heute genug</button></div>`;
+      box.className = 'step result'; box.innerHTML = `<div class="txt big mid">${toni(ok || slowOk ? 'jubel' : 'denkt', 'hop')}<h2>${h2}</h2>${x ? pearls(x).replace('rung', 'rung big') : ''}<p>${p}</p>${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ['Stück', Math.round(o.part * 100), ' %', 'y']])}</div><div class="foot col"><button class="btn" data-g>${ok ? 'Weiter' : 'Noch mal'}</button><div class="lk">${ok || slowOk ? '' : '<button class="link" data-f>Finger ansehen</button>'}<button class="link" data-e>Für heute genug</button></div></div>`;
       countUp(box); if (ok) fanfare(newSlow || step.k === 'join' ? 3 : 2); if (newSlow || (ok && o.done)) confetti(root, o.done ? 130 : 60);
       box.querySelector('[data-g]').onclick = () => { stopAll(); if (ok) { if (nx.k === 'whole') { exit(); return h.piece(); } step = nx; tries = 0; easy = 0; return card(); } easy = slowOk ? 0 : step.mode === 'tempo' ? Math.min(.3, easy + .1) : 0; go(); };
-      box.querySelector('[data-e]').onclick = () => bye(o);
+      box.querySelector('[data-e]').onclick = () => bye(o); const f = box.querySelector('[data-f]'); if (f) f.onclick = () => handOver(h.play || song, step.a, step.b, step.hands);
     };
     const bye = (o) => {
       stopAll(); if (!won) return exit(); const plus = o.slow - t0, extra = tickOff(); if (extra.length) { h.reward(1, 'px', extra); points += h.sum(); }

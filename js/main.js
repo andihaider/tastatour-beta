@@ -435,7 +435,7 @@ const BEAT = `<svg class="beat" viewBox="0 0 160 66" aria-hidden="true">${['x.x.
 /** Zwei Leute an einer Tastatur: links blau, rechts orange */
 const FOUR = `<svg class="beat" viewBox="0 0 160 66" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<rect x="${i * 11.4 + .5}" y="14" width="10" height="50" rx="3" class="${[1, 3, 5].includes(i) ? 'a' : [8, 9, 11].includes(i) ? 'b' : 'w'}"/>`).join('')}${[0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => `<rect x="${i * 11.4 + 8}" y="14" width="6.500" height="30" rx="2" class="s"/>`).join('')}<circle cx="40" cy="5" r="4.500" class="a"/><circle cx="110" cy="5" r="4.500" class="b"/></svg>`;
 /** Passt zur gerade geschafften Lektion: nach dem ersten Mal einmal anbieten */
-const FITS = { schwarzfrei: 'free', blatt1: 'jagd', dreivier: 'metronome', cdur: 'look', pop: 'band', woerter: 'lexicon', pedal: 'pedal', zirkel: 'zirkel', leadsheet: 'new', blues12: 'band', weiter: 'papier' };
+const FITS = { schwarzfrei: 'free', geburtstag: 'vier', blatt1: 'jagd', dreivier: 'metronome', cdur: 'look', pop: 'band', woerter: 'lexicon', pedal: 'pedal', zirkel: 'zirkel', leadsheet: 'new', blues12: 'band', weiter: 'papier' };
 /** Nachschlagewerk für Akkorde und Tonleitern */
 function look() {
   const R = ['c', 'c#', 'db', 'd', 'eb', 'e', 'f', 'f#', 'gb', 'g', 'g#', 'ab', 'a', 'bb', 'b'], o = { r: 'c', k: 'a:', inv: 0, h: 'r' };
