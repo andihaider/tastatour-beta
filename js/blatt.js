@@ -9,7 +9,7 @@ import { icon, esc, sheet, toast } from './ui.js';
 /** Zusätze hinter dem Grundton auf die Akkordarten der App bringen. Seltenes wird einfacher, Unbekanntes bleibt null */
 const PART = /^(?:maj|min|dim|aug|sus|add|omit|no|alt|dur|moll|ma|mi|m|j|b|#|♭|♯|\+|-|\/|\d|°|ø|\.)*$/i, EXACT = { '': '', maj: '', dur: '', m: 'm', moll: 'm', '°': 'dim', o: 'dim', '°7': 'dim7', o7: 'dim7', 'ø': 'm7b5', 'ø7': 'm7b5', '+': 'aug', sus: 'sus4', 4: 'sus4', 2: 'sus2', maj7: 'maj7' };
 function kind(raw) {
-  const q = raw.replace(/[(),*]/g, '').replace(/[Δ∆△^]7?/, 'maj7').replace(/^(maj|ma)(?![a-z])/i, 'maj').replace(/^M(?=\d|$)/, 'maj').replace(/^j(?=\d)/, 'maj').replace(/^(min|mi)(?!x)/i, 'm').replace(/^-?(moll|dur)$/i, (_, x) => x.toLowerCase()).replace(/^-(?=\d|$)/, 'm');
+  const q = raw.replace(/[(),*]/g, '').replace(/Ø/g, 'ø').replace(/º/g, '°').replace(/[Δ∆△^]7?/, 'maj7').replace(/^(maj|ma)(?![a-z])/i, 'maj').replace(/^M(?=\d|$)/, 'maj').replace(/^j(?=\d)/, 'maj').replace(/^(min|mi)(?!x)/i, 'm').replace(/^-?(moll|dur)$/i, (_, x) => x.toLowerCase()).replace(/^-(?=\d|$)/, 'm');
   if (Object.hasOwn(EXACT, q)) return [EXACT[q], false]; if (Object.hasOwn(QUAL, q)) return [q, false]; if (!PART.test(q)) return null;
   const x = q.replace(/add\d+|omit\d+|no\d+/gi, ''), seven = /7|9|11|13/.test(x.replace(/^m?6?\/9/, '')); let k;
   if (/sus/i.test(x)) k = /sus2$/i.test(x) ? 'sus2' : 'sus4'; else if (/^maj/.test(x)) k = seven ? 'maj7' : ''; else if (/^(dim|°|o)/i.test(x)) k = seven ? 'dim7' : 'dim'; else if (/^m/.test(x)) k = seven ? (/(b|♭|-)5|5-/.test(x) ? 'm7b5' : 'm7') : 'm'; else if (/^(aug|\+)/i.test(x)) k = 'aug'; else if (/^6/.test(x)) k = '6'; else if (/^9/.test(x)) k = '9'; else k = seven && !x.startsWith('/') ? '7' : '';
@@ -47,11 +47,11 @@ export function readText(text, meter = [4, 4]) {
   const parse = (l, low) => {
     if (HEAD.test(l) || TAB.test(l) || /^\s*\[[A-H]\]\s*$/.test(l)) return [];
     const inl = [...l.matchAll(/\[([^\]\s]+)\]/g)].map((m) => m[1]).filter((x) => R(x)); if (inl.length && /[^\s|\]]/.test(l.replace(/\[[^\]]*\]/g, ''))) return inl.map((x) => ({ x }));
-    const t = l.replace(/\[[^\]]*\]/g, (m) => (R(m.slice(1, -1)) ? ` ${m.slice(1, -1)} ` : ' ')).replace(/^\s*[\p{L}\d .()-]+:(?!\|)\s/u, ' ').replace(/\(\s*(x\s*\d+|\d+\s*x)\s*\)/gi, ' $1 ').replace(/([x])\s+(\d)\b/gi, '$1$2').replace(/\|+\s*:/g, ' ⟦ ').replace(/:\s*\|+/g, ' ⟧ ').replace(/(\|+)/g, ' $1 ').replace(/(\S)\s+\/(?=[A-H])/g, '$1/').trim().split(/\s+/).filter(Boolean).flatMap((x) => { const p = x.split(/[-–>→]/); return p.length > 1 && p.every((y) => y && R(y)) ? p : [x]; });
+    const t = l.replace(/\[[^\]]*\]/g, (m) => (R(m.slice(1, -1)) ? ` ${m.slice(1, -1)} ` : ' ')).replace(/^\s*[\p{L}\d .()-]+:(?!\|)\s/u, ' ').replace(/\(\s*(x\s*\d+|\d+\s*x)\s*\)/gi, ' $1 ').replace(/([x])\s+(\d)\b/gi, '$1$2').replace(/\|+\s*:/g, ' ⟦ ').replace(/:\s*\|+/g, ' ⟧ ').replace(/(\|+)/g, ' $1 ').replace(/(\S)\s+\/(?=[A-H])/g, '$1/').trim().split(/\s+/).filter(Boolean).map((x) => (/\(/.test(x) && !/\)/.test(x) ? x.replace(/^\(/, '') : /\)/.test(x) && !/\(/.test(x) ? x.replace(/\)$/, '') : x)).filter(Boolean).flatMap((x) => { const p = x.split(/[-–>→]/); return p.length > 1 && p.every((y) => y && R(y)) ? p : [x]; });
     let n = 0, bad = 0, odd = 0; const out = t.map((x) => { if (x === '⟦' || x === '⟧') return { bar: true, [x === '⟦' ? 'open' : 'close']: true }; const k = /^(?:x(\d)|(\d)x)$/i.exec(x); if (k) return { times: +(k[1] || k[2]) }; if (MARK.test(x)) return { bar: x[0] === '|', rep: x === '%' }; if (R(x, low)) { n++; return { x }; } bad++; if (/^[A-H]/.test(x) && /[\d#♯♭/]/.test(x)) odd++; return {}; });
     if (!n || (bad && (n < 2 || n < bad * 2)) || (low && n < 2 && !R(t.find((x) => R(x, low)), false))) return []; left += odd; return out;
   };
-  const rows = text.split(/\r?\n/), big = rows.some((l) => parse(l, false).some((x) => x.x)); left = 0; const lines = rows.map((l) => parse(l, big)).filter((l) => l.length), all = lines.flat().filter((x) => x.x).map((x) => x.x);
+  const rows = text.split(/\r?\n/), big = rows.some((l) => parse(l, true).some((x) => x.x && /^\(?[A-H]/.test(x.x))); left = 0; const lines = rows.map((l) => parse(l, big)).filter((l) => l.length), all = lines.flat().filter((x) => x.x).map((x) => x.x);
   const make = (intl) => {
     let soft = 0, from = null; const bars = [];
     for (const l of lines) {

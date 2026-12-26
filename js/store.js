@@ -39,7 +39,7 @@ const later = () => { if (idb && !stale) copyT ||= setTimeout(copy, 4000); };
 const fetchCopy = async (key, ms) => { try { const raw = JSON.parse(await Promise.race([tx('readonly', (s) => s.get(key)), wait(ms)])); return raw?.v === 1 && raw.ready ? raw : null; } catch { return null; } };
 globalThis.document?.addEventListener('visibilitychange', () => document.hidden && copyT && copy());
 // Ein anderes Fenster hat gespeichert oder gelöscht: Dieses hier schreibt ab jetzt nichts mehr
-globalThis.addEventListener?.('storage', (e) => { if (e.key !== KEY && e.key !== null) return; stale = true; clearTimeout(copyT); copyT = 0; store.other?.(); });
+globalThis.addEventListener?.('storage', (e) => { if (e.key !== KEY && e.key !== OWN && e.key !== null) return; stale = true; clearTimeout(copyT); copyT = 0; store.other?.(); });
 
 const count = (d) => ({ name: typeof d.name === 'string' ? d.name : '', xp: +d.xp || 0, lessons: Object.keys(d.lessons || {}).length, day: Object.keys(d.days || {}).filter((x) => DAY.test(x)).sort().at(-1) || '' });
 const put = () => { localStorage.setItem(KEY, JSON.stringify({ ...data, own: undefined })); };

@@ -15,7 +15,7 @@ import { drawSheet } from './train.js';
 import { partsPage, planText, stepText } from './etappen.js';
 import { nextUp, sections, overview, carry } from './parts.js';
 import { editChart, moveChart } from './blatt.js';
-import { give, pieceFile, unpack } from './teilen.js';
+import { give, pieceFile, pack, unpack } from './teilen.js';
 import { loop } from './schleife.js';
 import { head, edit } from './editor.js';
 import { shift, easiest, keyAfter } from './arrange.js';
@@ -92,7 +92,7 @@ const look0 = () => { setSound(store.d.settings.sound); symbolStyle.intl = store
 const theme = () => { look0(); const t = THEMES.find((q) => q[0] === store.d.settings.theme) || THEMES[0], s = document.documentElement.style; store.d.settings.theme = t[0]; s.setProperty('--sun', t[3]); s.setProperty('--sund', '#' + [1, 3, 5].map((i, k) => Math.round(parseInt(t[3].slice(i, i + 2), 16) * .66 + [31, 58, 46][k] * .34 * .6).toString(16).padStart(2, '0')).join('')); };
 
 // ——— Lernen: der Weg auf Notenlinien
-const open = (i) => { const l = LESSONS[i], d = store.d, p = LESSONS[i - 1]; return d.settings.unlock || l.exam || l.stage < d.passed || !!d.lessons[l.id] || (l.stage === d.passed && (!p || p.stage < l.stage || !!d.lessons[p.id])); };
+const open = (i) => { const l = LESSONS[i], d = store.d; let k = i - 1; while (LESSONS[k]?.later && LESSONS[k].stage === l.stage && !d.lessons[LESSONS[k].id]) k--; const p = LESSONS[k]; return d.settings.unlock || !!d.resume[l.id] || l.exam || l.stage < d.passed || !!d.lessons[l.id] || (l.stage === d.passed && (!p || p.stage < l.stage || !!d.lessons[p.id])); };
 function ring(v) { const c = 2 * Math.PI * 26; return `<svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" style="stroke-dasharray:${c * Math.min(1, v)} ${c}" class="v"/></svg>`; }
 /** Bild auf dem Knopf: worum geht es hier vor allem? */
 const kindOf = (l) => { const t = l.steps.map((s) => s.t), has = (...k) => t.some((x) => k.includes(x)); return l.exam ? 'crown' : l.big ? 'star' : has('rhythm') ? 'drum' : has('ear', 'echo') || l.steps.some((s) => s.t === 'gq' && JSON.stringify(s.kinds).includes('"h-')) ? 'ear' : has('jam') ? 'wave' : has('chords') ? 'chord' : has('read', 'sight') ? 'eye' : has('play', 'listen') ? 'note' : 'path'; };
@@ -325,7 +325,7 @@ function songPage(song, back = render) {
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
     const ed = $('[data-edit]'); if (ed) ed.onclick = () => { const w = store.d.own.find((q) => q.id === song.id); typeIn(structuredClone(w.chart ? { id: w.id, title: w.title, by: w.by, bpm: w.bpm, meter: w.meter, chart: w.chart } : w), back); };
-    const gi = $('[data-give]'); if (gi) gi.onclick = async () => { if (await give(pieceFile(store.d.own.find((q) => q.id === song.id.replace('~', ''))))) toast('Öffne die Datei dort unter Lieder mit „Noten laden“.'); };
+    const gi = $('[data-give]'); if (gi) gi.onclick = async () => { const w = store.d.own.find((q) => q.id === song.id.replace('~', '')); try { unpack(pack(w), 'x'); } catch { return toast('Dieses Stück lässt sich leider nicht weitergeben.'); } if (await give(pieceFile(w))) toast('Öffne die Datei dort unter Lieder mit „Noten laden“.'); };
     const ad = $('[data-adj]'); if (ad) ad.onclick = () => adjust(song, (n) => songPage(n, back));
     const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } const id = song.id.replace('~', ''); store.d.own = store.d.own.filter((q) => q.id !== id); delete store.d.songs[id]; delete store.d.songs[id + '~']; delete store.d.parts[id]; delete store.d.parts[id + '~']; if (store.d.goal?.replace('~', '') === id) store.d.goal = null; store.saveOwn(); store.save(); back(); };
     $$('[data-fas]').forEach((b) => (b.onclick = () => { const id = song.id.replace('~', '') + b.dataset.fas; if (id !== song.id) songPage(songById(id), back); })); const wi = $('[data-wish]'); if (wi) wi.onclick = () => { store.d.goal = song.id; store.save(); toast('Das ist jetzt dein Wunschlied. Unter Training siehst du den Weg dorthin.'); draw(); };
