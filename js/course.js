@@ -2,6 +2,7 @@
 // info (erklären), quiz (verstehen), find (Taste finden), read (Note lesen), rhythm (klatschen/tippen),
 // ear (hören), play (Lied oder Tonfolge spielen; mode wait = in Ruhe, tempo = im Takt)
 import { EXTRA, EXAMS, MORE } from './course2.js';
+import { EXTRA3, TIPS } from './course3.js';
 const C5 = ['c4', 'd4', 'e4', 'f4', 'g4'];
 const L5 = ['c3', 'd3', 'e3', 'f3', 'g3'];
 const seq = (r, o = {}) => ({ t: 'play', mode: 'wait', song: { id: 'seq', title: o.title || 'Tonfolge', bpm: o.bpm || 80, posR: 'c4', posL: 'c3', ...o, r: o.l && !r ? undefined : r } });
@@ -83,7 +84,7 @@ export const STAGES = [
   ] },
   { title: 'Rhythmus und neue Töne', text: 'Achtel, Pausen, A und H', lessons: [
     { id: 'achtel', title: 'Achtel: doppelt so schnell', steps: [
-      { t: 'info', title: 'Zwei Achtel passen in einen Schlag', text: 'Achtel erkennst du am Balken. Zähl laut mit: eins und zwei und drei und vier und.', pic: { k: 'staff', notes: 'g4 g4 g4:.5 g4:.5 g4', caption: ['1', '2', '3', 'und', '4'] } },
+      { t: 'info', title: 'Zwei Achtel passen in einen Schlag', text: 'Zwei Achtel verbindet ein Balken, eine einzelne hat ein Fähnchen. Zähl laut mit: eins und zwei und drei und vier und.', pic: { k: 'staff', notes: 'g4 g4 g4:.5 g4:.5 g4', caption: ['1', '2', '3', 'und', '4'] } },
       { t: 'rhythm', r: '1 1 .5 .5 1', bpm: 72 },
       { t: 'rhythm', r: '.5 .5 1 .5 .5 1 2 2', bpm: 76 },
       { t: 'play', song: 'summ', mode: 'wait' },
@@ -103,8 +104,10 @@ export const STAGES = [
       { t: 'play', song: 'entchen', mode: 'tempo', speed: .75 },
     ] },
     { id: 'pausen', title: 'Pausen und Dreiertakt', steps: [
-      { t: 'info', title: 'Stille gehört dazu', text: 'Eine Pause ist kein Loch, sie wird mitgezählt. Das gezackte Zeichen steht für einen Schlag Stille, der kleine Balken auf der Linie für zwei.', pic: { k: 'staff', notes: 'r c4 e4 f4' } },
+      { t: 'info', title: 'Stille gehört dazu', text: 'Eine Pause ist kein Loch, sie wird mitgezählt. Das gezackte Zeichen steht für einen Schlag Stille, der kleine Balken auf der Linie für zwei.', pic: { k: 'staff', notes: 'r c4 r:2' } },
+      { t: 'info', title: 'Ein ganzer Takt Stille', text: 'Hängt der Balken unter der Linie, ist der ganze Takt still. Sitzt er obendrauf wie ein Hut, sind es zwei Schläge.', pic: { k: 'staff', notes: 'g4:2 r:2 | r:4', bars: true } },
       { t: 'rhythm', r: 'r1 1 1 1 4', bpm: 88 },
+      { t: 'info', title: 'Der Auftakt: Anlauf nehmen', text: 'Manche Lieder fangen nicht auf der Eins an. Die Töne davor heißen Auftakt. Zähl hier: eins, und auf zwei, drei, vier spielst du los. Das G danach ist die erste schwere Eins.', pic: { k: 'staff', notes: 'r c4 e4 f4 | g4:4', caption: ['2', '3', '4', '1'], bars: true } },
       { t: 'play', song: 'saints1', mode: 'wait' },
       { t: 'info', title: 'Eins, zwei, drei', text: 'Im Dreivierteltakt hat jeder Takt drei Schläge. Betone die Eins, dann klingt es nach Walzer.', pic: { k: 'staff', notes: 'c4 e4 e4', meter: [3, 4], caption: ['1', '2', '3'] } },
       { t: 'rhythm', r: '1 1 1 2 1 3', bpm: 92, meter: [3, 4] },
@@ -145,7 +148,7 @@ export const STAGES = [
       { t: 'play', song: 'odelinks', mode: 'tempo', speed: .7 },
     ] },
   ] },
-  { title: 'Beide Hände', text: 'Erst abwechselnd, dann zusammen', lessons: [
+  { title: 'Beide Hände', text: 'Erst abwechselnd, dann zusammen, dazu die schwarzen Tasten', lessons: [
     { id: 'pingpong', title: 'Abwechselnd', steps: [
       { t: 'info', title: 'Zwei Systeme, zwei Hände', text: 'Oben steht, was rechts spielt (orange), unten, was links spielt (blau). Hier sind die Hände noch nacheinander dran.', pic: { k: 'grand' } },
       { t: 'play', song: 'pingpong', mode: 'wait' },
@@ -159,9 +162,18 @@ export const STAGES = [
     ] },
     { id: 'ode', title: 'Ode mit Bass', steps: [
       { t: 'listen', song: 'ode' },
+      { t: 'info', title: 'Rechts unter dem mittleren C', text: 'Die rechte Hand darf auch tiefer als C. Das H hängt unter der Hilfslinie, das A bekommt eine zweite, und das G hängt darunter. Hier brauchst du nur einmal das G.', pic: { k: 'staff', notes: 'c4 b3 a3 g3', names: true } },
+      { t: 'read', notes: ['c4', 'b3', 'a3', 'g3'], n: 6 },
       { t: 'play', song: 'ode', mode: 'wait', hands: 'l' },
       { t: 'play', song: 'ode', mode: 'wait', hands: 'b' },
       { t: 'play', song: 'ode', mode: 'tempo', hands: 'b', speed: .6 },
+    ] },
+    { id: 'kreuz', title: 'Kreuz und Be', steps: [
+      { t: 'info', title: 'Kreuz: eine Taste nach rechts', text: 'Ein Kreuz vor der Note schiebt sie zur nächsten Taste nach rechts, meistens eine schwarze. Aus F wird Fis, aus D wird Dis.', pic: { k: 'staff', notes: 'f4 f#4', names: true } },
+      { t: 'info', title: 'Be: eine Taste nach links', text: 'Ein Be schiebt die Note eine Taste nach links. Meistens hängst du -es an: Aus D wird Des, aus G wird Ges. Kurz sind nur Es und As. Und aus H wird einfach B.', pic: { k: 'staff', notes: 'e4 eb4 b4 bb4', names: true } },
+      { t: 'info', title: 'Das Auflösungszeichen', text: 'Ein Kreuz oder Be gilt bis zum nächsten Taktstrich, für alle Noten auf derselben Höhe. Das eckige Zeichen hebt es wieder auf: Aus Fis wird wieder F.', pic: { k: 'staff', notes: 'f#4 g4 f4 e4', names: true } },
+      { t: 'find', title: 'Finde die Taste', notes: ['f#4', 'bb4', 'c#4', 'g#4', 'd#4', 'f#4'], show: 'late' },
+      { t: 'read', notes: ['f4', 'f#4', 'b4', 'bb4', 'g#4', 'a4'], n: 10 },
     ] },
     { id: 'jakob', title: 'Bruder Jakob', steps: [
       { t: 'listen', song: 'jakob' },
@@ -206,14 +218,7 @@ export const STAGES = [
       { t: 'play', song: 'grace', mode: 'tempo', hands: 'b', speed: .7 },
     ] },
   ] },
-  { title: 'Schwarze Tasten', text: 'Kreuze, Tonleitern und Für Elise', lessons: [
-    { id: 'kreuz', title: 'Kreuz und Be', steps: [
-      { t: 'info', title: 'Kreuz: eine Taste nach rechts', text: 'Ein Kreuz vor der Note schiebt sie zur nächsten Taste nach rechts, meistens eine schwarze. Aus F wird Fis, aus D wird Dis.', pic: { k: 'staff', notes: 'f4 f#4', names: true } },
-      { t: 'info', title: 'Be: eine Taste nach links', text: 'Ein Be schiebt die Note eine Taste nach links. Aus H wird B, die schwarze Taste zwischen A und H.', pic: { k: 'staff', notes: 'b4 bb4', names: true } },
-      { t: 'info', title: 'Das Auflösungszeichen', text: 'Ein Kreuz oder Be gilt bis zum Ende des Takts. Das eckige Zeichen hebt es wieder auf: Aus Fis wird wieder F.', pic: { k: 'staff', notes: 'f#4 g4 f4 e4', names: true } },
-      { t: 'find', title: 'Finde die Taste', notes: ['f#4', 'bb4', 'c#4', 'g#4', 'd#4', 'f#4'], show: 'late' },
-      { t: 'read', notes: ['f4', 'f#4', 'b4', 'bb4', 'g#4', 'a4'], n: 10 },
-    ] },
+  { title: 'Tonleitern', text: 'Der Daumen taucht unter, und Für Elise', lessons: [
     { id: 'skala', title: 'Der Daumen taucht unter', steps: [
       { t: 'info', title: 'Acht Töne mit fünf Fingern', text: 'Spiel C, D, E mit 1, 2, 3. Während die 3 noch liegt, taucht der Daumen unter der Hand durch zum F. Dann geht es mit 2, 3, 4, 5 weiter bis zum hohen C.', pic: { k: 'keys', lo: 'c4', hi: 'c5', fingers: { c4: 1, d4: 2, e4: 3, f4: 1, g4: 2, a4: 3, b4: 4, c5: 5 } } },
       { t: 'play', song: 'tonleiter', mode: 'wait', hands: 'r' },
@@ -246,7 +251,7 @@ export const STAGES = [
       { t: 'play', song: 'kanon', mode: 'tempo', hands: 'b', speed: .7 },
     ] },
     { id: 'ausdruck', title: 'Laut, leise, lebendig', steps: [
-      { t: 'info', title: 'Jetzt geht es um Ausdruck', text: 'Laut und leise kennst du. Jetzt kommt die Kunst: Beide Hände spielen verschieden laut. Die Melodie singt, die Begleitung bleibt darunter. Kraft kommt aus dem Arm, nicht aus dem Finger.', pic: { k: 'hands' } },
+      { t: 'info', title: 'Jetzt geht es um Ausdruck', text: 'Laut und leise kennst du. Jetzt kommt die Kunst: Beide Hände spielen verschieden laut. Die Melodie singt, die Begleitung bleibt darunter. Für mehr Klang lässt du mehr Gewicht vom Arm in die Taste sinken. Du musst nicht drücken.', pic: { k: 'hands' } },
       { t: 'info', title: 'Atmen wie beim Singen', text: 'Musik besteht aus Sätzen. Am Ende eines Satzes wirst du etwas leiser und hebst die Hand kurz ab, so als würdest du Luft holen.', pic: { k: 'staff', notes: 'e4 e4 f4 g4 | g4 f4 e4 d4' } },
       { t: 'play', song: 'ode', mode: 'tempo', hands: 'b', speed: .85, names: false },
     ] },
@@ -257,7 +262,7 @@ export const STAGES = [
       { t: 'play', song: 'boogie', mode: 'wait', hands: 'b' },
     ] },
     { id: 'menuett', title: 'Menuett in G', steps: [
-      { t: 'info', title: 'Ein Kreuz für das ganze Stück', text: 'Steht das Kreuz ganz vorn, gilt es für jede Note auf dieser Höhe. In G-Dur wird also jedes F zum Fis.', pic: { k: 'staff', notes: 'g4 a4 b4 f#5', key: 1, names: true } },
+      { t: 'info', title: 'Ein Kreuz für das ganze Stück', text: 'Steht das Kreuz ganz vorn in der Zeile, gilt es immer und für jedes F, egal ob hoch oder tief. In G-Dur spielst du also überall Fis.', pic: { k: 'staff', notes: 'g4 a4 b4 f#5', key: 1, names: true } },
       { t: 'listen', song: 'menuett' },
       { t: 'play', song: 'menuett', mode: 'wait', hands: 'r' },
       { t: 'play', song: 'menuett', mode: 'wait', hands: 'l' },
@@ -274,8 +279,10 @@ export const STAGES = [
 
 // Ergänzungen einsortieren, Prüfungen anhängen, Stufen 9 bis 16 dazu
 STAGES.push(...MORE);
-for (const [si, after, l] of EXTRA) { const ls = STAGES[si].lessons, i = ls.findIndex((x) => x.id === after); ls.splice(i + 1, 0, l); }
+for (const [si, after, l] of [...EXTRA, ...EXTRA3]) { const ls = STAGES[si].lessons, i = ls.findIndex((x) => x.id === after); ls.splice(i + 1, 0, l); }
 EXAMS.forEach((e, i) => STAGES[i].lessons.push(e));
+// Übetipp direkt vor dem ersten eigenen Spielen
+for (const l of STAGES.flatMap((s) => s.lessons)) if (TIPS[l.id]) { const [title, text, pic] = TIPS[l.id]; l.steps.splice(l.steps.findIndex((x) => x.t === 'play'), 0, { t: 'info', title, text, pic }); }
 // Ab Stufe 5 wird das letzte Durchspielen im Takt nur noch mit Noten gemacht
 STAGES.slice(4, 8).forEach((s) => s.lessons.forEach((l) => l.steps.forEach((st) => { if (st.t === 'play' && st.mode === 'tempo' && typeof st.song === 'string' && !st.view) st.view = 'sheet'; })));
 

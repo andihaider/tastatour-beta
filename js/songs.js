@@ -3,6 +3,7 @@
 import { SONGS2 } from './songs2.js';
 import { SONGS3 } from './songs3.js';
 import { SONGS4 } from './songs4.js';
+import { SONGS5 } from './songs5.js';
 import { store } from './store.js';
 const twice = (s) => `${s} | ${s}`;
 
@@ -61,14 +62,14 @@ export const SONGS = [
     l: 'c3:2 g3:2 | c3:2 g3:2 | c3:2 g3:2 | c3:4 | f3:4 | c3:4 | d3:4 | g3:4 | c3:2 g3:2 | c3:2 g3:2 | c3:2 g3:2 | c3:4 | f3:4 | c3:4 | g3:4 | c3:4' },
   // ——— Etappe 6 (Akkorde)
   { id: 'pop', title: 'Vier Pop-Akkorde', by: 'Tastatour', level: 6, bpm: 84,
-    r: "e5:2'3 g5:2'5 | d5:2'2 g5:2'5 | c5:2'1 e5:2'3 | c5:2'1 f5:2'4 | e5'3 d5'2 c5'1 d5'2 | d5'2 c5'1 b4'1 d5'3 | a4'1 c5'3 c5'3 d5'4 | c5:4'3",
+    r: "e5:2'3 g5:2'5 | d5:2'2 g5:2'5 | c5:2'1 e5:2'3 | c5:2'1 f5:2'4 | e5'3 d5'2 c5'1 d5'2 | d5'3 c5'2 b4'1 d5'3 | a4'1 c5'3 c5'3 d5'4 | c5:4'3",
     l: "c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+a3:4'521 | c3+f3+a3:4'521 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+f3+a3:4'521 | c3+e3+g3:4'531" },
   { id: 'saints', title: 'When the Saints mit Akkorden', by: 'Spiritual', level: 6, bpm: 112, posR: 'c4', pickup: 3,
     r: 'c4 e4 f4 | g4:4 | r c4 e4 f4 | g4:4 | r c4 e4 f4 | g4:2 e4:2 | c4:2 e4:2 | d4:4 | r e4 e4 d4 | c4:3 c4 | e4:2 g4 g4 | g4 f4:3 | r:2 e4 f4 | g4:2 e4:2 | c4:2 d4:2 | c4:4',
-    l: "r:3 | c3+e3+g3:4'531 | r:4 | c3+e3+g3:4'531 | r:4 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | r:4 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+f3+a3:4'521 | r:4 | c3+e3+g3:2'531 b2+d3+g3:2'521 | b2+d3+g3:4'521 | c3+e3+g3:4'531" },
+    l: "r:3 | c3+e3+g3:4'531 | r:4 | c3+e3+g3:4'531 | r:4 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | r:4 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+f3+a3:4'521 | r:4 | c3+e3+g3:4'531 | c3+e3+g3:2'531 b2+d3+g3:2'521 | c3+e3+g3:4'531" },
   { id: 'grace', title: 'Amazing Grace', by: 'Traditional', level: 6, bpm: 84, meter: [3, 4], pickup: 1,
     r: "g4'1 | c5:2'2 e5:.5'4 c5:.5'2 | e5:2'5 d5'4 | c5:2'3 a4'2 | g4:2'1 g4'1 | c5:2'2 e5:.5'4 c5:.5'2 | e5:2'3 d5'2 | g5:3'5 | r:2 e5'3 | g5:2'5 e5:.5'4 c5:.5'2 | e5:2'5 d5'4 | c5:2'3 a4'2 | g4:2'1 g4'1 | c5:2'2 e5:.5'4 c5:.5'2 | e5:2'4 d5'3 | c5:3'2",
-    l: "r | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+f3+a3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | b2+d3+g3:3'521 | b2+d3+g3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+f3+a3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | b2+d3+g3:3'521 | c3+e3+g3:3'531" },
+    l: "r | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+f3+a3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | b2+d3+g3:3'521 | b2+d3+g3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+f3+a3:3'521 | c3+e3+g3:3'531 | c3+e3+g3:3'531 | c3+e3+g3:2'531 b2+d3+g3:1'521 | c3+e3+g3:3'531" },
   // ——— Etappe 7 (schwarze Tasten, Tonleiter)
   { id: 'tonleiter', title: 'C-Dur-Tonleiter', by: 'Technik', level: 7, bpm: 80,
     r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1",
@@ -81,17 +82,17 @@ export const SONGS = [
     l: "c3+g3:3'51 | c3+g3:3'51 | c3+g3:3'51 | c3+g3:3'51 | g2+d3:3'51 | g2+d3:3'51 | c3+g3:3'51 | c3+g3:3'51 | f3:3'2 | f3:3'2 | c3+g3:3'51 | c3+g3:3'51 | f3:3'2 | f3:3'2 | c3+g3:3'51 | c3+g3:3'51 | g2+d3:3'51 | g2+d3:3'51 | c3+g3:3'51 | c3+g3:3'51 | c3+g3:3'51 | g2:3'5 | c3:3'5" },
   { id: 'menuett', title: 'Menuett in G', by: 'Christian Petzold', level: 8, bpm: 108, meter: [3, 4], key: 1,
     r: "d5'5 g4:.5'1 a4:.5'2 b4:.5'3 c5:.5'4 | d5'5 g4'1 g4'1 | e5'3 c5:.5'1 d5:.5'2 e5:.5'3 f#5:.5'4 | g5'5 g4'1 g4'1 | c5'4 d5:.5'5 c5:.5'4 b4:.5'3 a4:.5'2 | b4'3 c5:.5'4 b4:.5'3 a4:.5'2 g4:.5'1 | f#4'2 g4:.5'1 a4:.5'2 b4:.5'3 g4:.5'1 | a4:3'2 | d5'5 g4:.5'1 a4:.5'2 b4:.5'3 c5:.5'4 | d5'5 g4'1 g4'1 | e5'3 c5:.5'1 d5:.5'2 e5:.5'3 f#5:.5'4 | g5'5 g4'1 g4'1 | c5'4 d5:.5'5 c5:.5'4 b4:.5'3 a4:.5'2 | b4'3 c5:.5'4 b4:.5'3 a4:.5'2 g4:.5'1 | a4'2 b4:.5'3 a4:.5'2 g4:.5'1 f#4:.5'2 | g4:3'1",
-    l: "g3:2'2 a3'1 | b3:3'2 | c4:3'1 | b3:3'2 | a3:3'3 | g3:3'5 | d4'1 b3'2 g3'4 | d4:2'1 d3'5 | b3:3'2 | g3:3'4 | c4:3'1 | b3:3'2 | a3:3'3 | g3:3'4 | c4'2 d4'1 d3'5 | g3:3'2" },
-  { id: 'elise1', title: 'Für Elise (Thema, rechts)', by: 'Ludwig van Beethoven', level: 7, bpm: 116, meter: [3, 4], unit: .5, pickup: 1,
+    l: "g3:2'2 a3'1 | b3:3'2 | c4:3'1 | b3:3'2 | a3:3'3 | g3:3'4 | d4'1 b3'2 g3'4 | d4:2'1 d3'5 | b3:3'2 | g3:3'4 | c4:3'1 | b3:3'2 | a3:3'3 | g3:3'4 | c4'2 d4'1 d3'5 | g3:3'2" },
+  { id: 'elise1', note: 'In doppelten Notenwerten geschrieben, damit es sich leichter liest. Im Original steht das Stück im Dreiachteltakt.', title: 'Für Elise (Thema, rechts)', by: 'Ludwig van Beethoven', level: 7, bpm: 116, meter: [3, 4], unit: .5, pickup: 1,
     r: "e5'5 d#5'4 | e5'5 d#5'4 e5'5 b4'2 d5'4 c5'3 | a4:1'1 r c4'1 e4'2 a4'4 | b4:1'5 r e4'1 g#4'2 b4'4 | c5:1'5 r e4'1 e5'5 d#5'4 | e5'5 d#5'4 e5'5 b4'2 d5'4 c5'3 | a4:1'1 r c4'1 e4'2 a4'4 | b4:1'5 r e4'1 c5'3 b4'2 | a4:2'1" },
   // ——— Etappe 8 (große Stücke)
-  { id: 'elise', title: 'Für Elise (Thema)', by: 'Ludwig van Beethoven', level: 8, bpm: 116, meter: [3, 4], unit: .5, pickup: 1,
+  { id: 'elise', note: 'In doppelten Notenwerten geschrieben, damit es sich leichter liest. Im Original steht das Stück im Dreiachteltakt.', title: 'Für Elise (Thema)', by: 'Ludwig van Beethoven', level: 8, bpm: 116, meter: [3, 4], unit: .5, pickup: 1,
     r: "e5'5 d#5'4 | e5'5 d#5'4 e5'5 b4'2 d5'4 c5'3 | a4:1'1 r c4'1 e4'2 a4'4 | b4:1'5 r e4'1 g#4'2 b4'4 | c5:1'5 r e4'1 e5'5 d#5'4 | e5'5 d#5'4 e5'5 b4'2 d5'4 c5'3 | a4:1'1 r c4'1 e4'2 a4'4 | b4:1'5 r e4'1 c5'3 b4'2 | a4:2'1",
     l: "r:1 | r:3 | a2'5 e3'2 a3'1 r:1.5 | e2'5 e3'2 g#3'1 r:1.5 | a2'5 e3'2 a3'1 r:1.5 | r:3 | a2'5 e3'2 a3'1 r:1.5 | e2'5 e3'2 g#3'1 r:1.5 | a2'5 e3'2 a3:1'1" },
   { id: 'kanon', title: 'Kanon (Pachelbel)', by: 'Johann Pachelbel', level: 8, bpm: 80,
     r: "e5:2'5 d5:2'4 | c5:2'3 b4:2'2 | a4:2'1 g4:2'2 | a4:2'1 b4:2'2 | g5:2'5 f5:2'4 | e5:2'3 d5:2'2 | c5:2'1 b4:2'2 | c5:2'1 d5:2'2 | e5'3 g5'5 d5'2 b4'1 | c5'2 e5'4 b4'2 g4'1 | a4'3 c5'5 g4'2 e4'1 | a4'2 c5'4 b4'3 d5'5 | c5:4'4",
     l: `${[1, 2, 3].map(() => "c3:2'1 g2:2'4 | a2:2'3 e2:2'5 | f2:2'4 c3:2'1 | f2:2'4 g2:2'3").join(' | ')} | c3:4'1` },
-  { id: 'praeludium', title: 'Präludium in C (Anfang)', by: 'Johann Sebastian Bach', level: 8, bpm: 100, unit: .5,
+  { id: 'praeludium', note: 'In doppelten Notenwerten geschrieben: Aus Bachs Sechzehnteln sind Achtel geworden, aus einem Takt zwei.', title: 'Präludium in C (Anfang)', by: 'Johann Sebastian Bach', level: 8, bpm: 100, unit: .5,
     r: PRE.map(([, r]) => twice(`r:1 ${r} ${r}`)).join(' | ') + ' | c5:4',
     l: PRE.map(([l]) => twice(`${l} r:3`)).join(' | ') + ' | c3:4' },
   { id: 'greensleeves', title: 'Greensleeves', by: 'Traditional (England)', level: 8, bpm: 112, meter: [3, 4], pickup: 1,
@@ -101,9 +102,9 @@ export const SONGS = [
     r: "r g4'1 a4'2 c5'4 | a4'2 g4:3'1 | r g4'1 a4'2 c5'4 | d5'5 c5:3'4 | r a4'1 c5'3 d5'4 | c5'3 a4:3'1 | r g4'1 a4'2 c5'4 | a4'2 g4:3'1 | d5'5 c5'4 b4'3 g4'1 | c5'5 a4'3 g4'2 f4'1 | e4'1 g4'2 a4'3 c5'5 | c5:4'5",
     l: `${Array(4).fill("c3'5 e3'3 g3'2 a3'1").join(' | ')} | ${twice("f2'5 a2'3 c3'2 d3'1")} | ${twice("c3'5 e3'3 g3'2 a3'1")} | g2'5 b2'3 d3'2 e3'1 | f2'5 a2'3 c3'2 d3'1 | c3'5 e3'3 g3'2 a3'1 | c3:4'5` },
   // ——— Ergänzungen: füllen Lücken zwischen den Stufen
-  { id: 'odepunkt', title: 'Ode an die Freude, mit Punkt', by: 'Ludwig van Beethoven', level: 3, bpm: 96, posR: 'c4', dyn: 'mf | - | - | - | p | - | < | f',
-    r: 'e4( e4 f4 g4) | g4( f4 e4 d4) | c4( c4 d4 e4) | e4:1.5( d4:.5 d4:2) | e4( e4 f4 g4) | g4( f4 e4 d4) | c4( c4 d4 e4) | d4:1.5( c4:.5 c4:2)' },
-  { id: 'huepfburg', title: 'Hüpfburg', by: 'Tastatour', level: 3, bpm: 100, posR: 'c4', dyn: 'f | p | f | p | mf | - | < | f',
+  { id: 'odepunkt', title: 'Ode an die Freude, mit Punkt', by: 'Ludwig van Beethoven', level: 3, bpm: 96, posR: 'c4',
+    r: 'e4 e4 f4 g4 | g4 f4 e4 d4 | c4 c4 d4 e4 | e4:1.5 d4:.5 d4:2 | e4 e4 f4 g4 | g4 f4 e4 d4 | c4 c4 d4 e4 | d4:1.5 c4:.5 c4:2' },
+  { id: 'huepfburg', title: 'Hüpfburg', by: 'Tastatour', level: 3, bpm: 100, posR: 'c4',
     r: "c4! e4! g4! e4! | f4( e4 d4:2) | d4! f4! g4! f4! | e4( d4 c4:2) | c4! e4! g4! e4! | f4( e4 d4 e4) | g4! g4! f4! d4! | c4! g4! c4:2" },
   { id: 'echotal', title: 'Echo im Tal', by: 'Tastatour', level: 4, bpm: 84, posL: 'c3', dyn: 'f | p | f | p | mf | > | p | pp',
     l: 'g3( e3 c3:2) | g3( e3 c3:2) | f3( d3 g3:2) | f3( d3 g3:2) | e3( f3 g3 e3) | f3( e3 d3:2) | e3( d3 c3 d3) | c3:4' },
@@ -112,7 +113,7 @@ export const SONGS = [
     l: 'c3:4 | c3:2 e3:2 | g3:4 | g3:2 g3:2 | c3:2 d3:2 | g3:2 c3:2 | e3:2 g3:2 | c3:4' },
   { id: 'susanna', title: 'Oh! Susanna', by: 'Stephen Foster', level: 6, bpm: 108, pickup: 1, dyn: 'mf | - | - | - | - | - | - | - | - | f | - | - | - | mf | - | - | -',
     r: "c4:.5'1 d4:.5'2 | e4'3 g4'5 g4:1.5'5 a4:.5'5 | g4'4 e4'2 c4:1.5'1 d4:.5'2 | e4'3 e4'3 d4'2 c4'1 | d4:3'2 c4:.5'1 d4:.5'2 | e4'3 g4'5 g4:1.5'5 a4:.5'5 | g4'4 e4'2 c4:1.5'1 d4:.5'2 | e4'3 e4'3 d4'2 d4'2 | c4:4'1 | f4:2'3 f4:2'3 | a4'5 a4:2'5 a4'5 | g4'4 g4'4 e4'2 c4'1 | d4:3'2 c4:.5'1 d4:.5'2 | e4'3 g4'5 g4:1.5'5 a4:.5'5 | g4'4 e4'2 c4:1.5'1 d4:.5'2 | e4'3 e4'3 d4'2 d4'2 | c4:3'1",
-    l: "r | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:4'531 | c3+f3+a3:4'521 | c3+f3+a3:4'521 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:3'531", sym: '- | C | C | C | G | C | C | G | C | F | F | C | G | C | C | G | C' },
+    l: "r | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+e3+g3:2'531 b2+d3+g3:2'521 | c3+e3+g3:4'531 | c3+f3+a3:4'521 | c3+f3+a3:4'521 | c3+e3+g3:4'531 | b2+d3+g3:4'521 | c3+e3+g3:4'531 | c3+e3+g3:4'531 | c3+e3+g3:2'531 b2+d3+g3:2'521 | c3+e3+g3:3'531", sym: '- | C | C | C | G | C | C | C G | C | F | F | C | G | C | C | C G | C' },
   { id: 'tannenbaum', title: 'O Tannenbaum', by: 'Volkslied', level: 7, bpm: 88, meter: [3, 4], key: -1, pickup: 1, dyn: 'mf | - | - | - | - | - | - | - | - | p | - | < | - | mf | - | - | -',
     r: "c4'1 | f4:.75'2 f4:.25'2 f4'2 g4'3 | a4:.75'4 a4:.25'4 a4:1.5'4 a4:.5'4 | g4:.5'3 a4:.5'4 bb4'5 e4'1 | g4'3 f4'2 c4'1 | f4:.75'2 f4:.25'2 f4'2 g4'3 | a4:.75'4 a4:.25'4 a4:1.5'4 a4:.5'4 | g4:.5'3 a4:.5'4 bb4'5 e4'1 | g4'3 f4'2 r:.5 c5:.5'4 | c5:.5'4 a4:.5'2 d5:1.5'5 c5:.5'4 | c5:.5'4 bb4:.5'3 bb4:1.5'3 bb4:.5'3 | bb4:.5'3 g4:.5'1 c5:1.5'5 bb4:.5'4 | bb4:.5'4 a4:.5'3 a4'3 c4'1 | f4:.75'2 f4:.25'2 f4'2 g4'3 | a4:.75'4 a4:.25'4 a4:1.5'4 a4:.5'4 | g4:.5'3 a4:.5'4 bb4'5 e4'1 | g4'3 f4'2",
     l: "r | f3:3'1 | f3:3'1 | c3:3'4 | c3'4 f3:2'1 | f3:3'1 | f3:3'1 | c3:3'4 | c3'4 f3:2'1 | f3:3'1 | g3:3'1 | c3:3'5 | f3:3'2 | f3:3'1 | f3:3'1 | c3:3'4 | c3'4 f3'1", sym: '- | F | F | C7 | C7 F F | F | F | C7 | C7 F F | F | Gm | C7 | F | F | F | C7 | C7 F' },
@@ -138,11 +139,11 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3, ...SONGS4);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen
 const SHAPE = { 'c3+e3+g3': 'C', 'b2+d3+g3': 'G', 'c3+e3+a3': 'Am', 'c3+f3+a3': 'F' };
-for (const id of ['pop', 'grace']) { const s = SONGS.find((x) => x.id === id); s.sym = s.l.split('|').map((b) => SHAPE[b.trim().split(/[:']/)[0]] || '-').join(' | '); }
+for (const id of ['pop', 'grace']) { const s = SONGS.find((x) => x.id === id); s.sym = s.l.split('|').map((b) => { const c = b.trim().split(/\s+/).map((x) => SHAPE[x.split(/[:']/)[0]] || '-'); return c.length > 1 ? `${c[0]} ${c[0]} ${c[1]}` : c[0]; }).join(' | '); }
 // Begleitband: einfache Akkorde unter einstimmigen Liedern
 const BAND = {freunde: 'C | C | C G | C', treppe: 'C | C | C G | C | C | G | C G | C', mary: 'C | C | G | C | C | C | G | C', ode1: 'C | G | C | C G | C | G | C | G C', haenschen: 'C | G | C | C | C | G | C G | C | G | G | C | C | C | G | C G | C', jingle1: 'C | C | C | C | F | C | G | G | C | C | C | C | F | C | G | C', summ: 'C | G C | C G | C G | C | G C', entchen: 'C | C | F | C | F | C | G | C | G | C', saints1: '- | C | C | C | C | C | C | G | C | C | C | F | F | C | C G | C', weihnachtsmann: 'C | F C | F C | G C | C F | C G | C F | C G | C | F C | F C | G C', schaukel: 'C | G | C | C | C | G | G | C', odepunkt: 'C | G | C | C G | C | G | C | G C', huepfburg: 'C | G | G | C | C | G | G | C', elise1: '- | - | Am | E | Am | - | Am | E | Am'};
 for (const [id, b] of Object.entries(BAND)) SONGS.find((x) => x.id === id).band = b;

@@ -55,7 +55,10 @@ export function metronome() {
 }
 
 // ——— Musiklexikon
-const WORDS = `Achtelnote|Dauert einen halben Schlag. Zwei Achtel füllen einen Viertelschlag.
+const WORDS = `A tempo|Zurück zum Anfangstempo, zum Beispiel nach einem Ritardando.
+Abzug|Zwei gebundene Töne: Der erste ist schwer, beim zweiten hebt sich das Handgelenk.
+Achtelnote|Dauert einen halben Schlag. Zwei Achtel füllen einen Viertelschlag.
+Adagio|Langsam und ruhig.
 Akkord|Mehrere Töne zusammen, meistens drei oder mehr.
 Akzent|Ein Ton, der stärker angeschlagen wird. In den Noten ein kleiner Keil: >.
 Alberti-Bass|Ein Akkord, zerlegt in unten, oben, Mitte, oben. Typisch für Mozart.
@@ -69,70 +72,94 @@ Be|Macht einen Ton einen Halbton tiefer: ♭.
 Bindebogen|Verbindet Töne. Bei gleicher Höhe: einmal spielen und weiterhalten. Bei verschiedenen: gebunden spielen.
 Blues|Musikstil aus den USA, oft mit zwölf Takten und drei Akkorden.
 bpm|Schläge pro Minute. 60 heißt: ein Schlag pro Sekunde.
+Cantabile|Gesanglich, als würde jemand die Melodie singen.
+Coda|Ein kurzer Schlussteil am Ende des Stücks.
 Crescendo|Allmählich lauter werden.
 Da capo|Noch einmal von vorn.
 Decrescendo|Allmählich leiser werden, auch Diminuendo genannt.
+Dolce|Zart und lieblich.
 Dominante|Der Akkord auf der fünften Stufe. Er will zurück nach Hause.
 Dreiklang|Akkord aus drei Tönen: Grundton, Terz und Quinte.
 Dur|Klingt meist hell. Die Terz ist vier Halbtöne groß.
 Dynamik|Wie laut oder leise gespielt wird.
 Enharmonik|Eine Taste, zwei Namen. Fis und Ges sind dieselbe Taste.
 Fermate|Ein Bogen mit Punkt. Der Ton darf länger klingen.
+Fine|Ende. Hier hörst du nach einem Da capo auf.
 Fingersatz|Die kleinen Zahlen über den Noten. 1 ist der Daumen, 5 der kleine Finger.
+Form|Der Bauplan eines Stücks, zum Beispiel A-B-A.
 Forte|Laut: f. Sehr laut ist fortissimo: ff.
+Ganze Note|Dauert vier Schläge. Ein leerer Kopf ohne Hals.
+Ganzschluss|Die Musik endet mit V und I. Klingt wie ein Punkt.
 Ganzton|Zwei Halbtöne, zum Beispiel von C nach D.
 Generalpause|Alle schweigen gleichzeitig.
-Ganze Note|Dauert vier Schläge. Ein leerer Kopf ohne Hals.
 Grundton|Der Ton, der einem Akkord oder einer Tonleiter den Namen gibt.
-Halbton|Der kleinste Schritt am Klavier: von einer Taste zur direkten Nachbarin.
 Halbe Note|Dauert zwei Schläge. Ein leerer Kopf mit Hals.
+Halbschluss|Die Musik bleibt auf der V stehen. Klingt wie ein Komma.
+Halbton|Der kleinste Schritt am Klavier: von einer Taste zur direkten Nachbarin.
 Haltebogen|Verbindet zwei gleich hohe Noten. Du spielst nur einmal und hältst weiter.
+Handlage|Der Platz, an dem die fünf Finger gerade liegen. Der Daumen kann auf jeder Taste beginnen.
 Hilfslinie|Kurze Linie für Noten über oder unter dem System. Das mittlere C steht auf einer.
 Intervall|Der Abstand zwischen zwei Tönen.
 Kadenz|Akkordfolge, die einen Schluss bildet, zum Beispiel I, IV, V, I.
 Kanon|Alle spielen dieselbe Melodie, aber zeitversetzt.
 Kreuz|Macht einen Ton einen Halbton höher: ♯.
+Largo|Breit und sehr langsam.
 Leadsheet|Notenblatt, das nur Melodie und Akkordnamen zeigt.
 Legato|Gebunden. Ein Ton geht ohne Lücke in den nächsten über.
 Leitton|Liegt einen Halbton unter dem Grundton und zieht zu ihm hin.
 Metronom|Gibt den gleichmäßigen Schlag vor.
 Mezzo|Mittel. mf heißt mittellaut, mp mittelleise.
+Moderato|In mittlerem Tempo.
+Modulation|Der Weg von einer Tonart in eine andere, mitten im Stück.
 Modus|Tonleiter mit eigener Farbe, zum Beispiel Dorisch oder Mixolydisch. Dorisch klingt wie Moll mit erhöhter sechster Stufe.
 Moll|Klingt meist dunkler. Die Terz ist drei Halbtöne groß.
+Mordent|Kurze Verzierung: Hauptton, Ton darunter, Hauptton.
 Oktave|Abstand von acht Tönen, also von C zum nächsten C.
+Oktavzeichen|8va über den Noten heißt: Spiel sie eine Oktave höher.
 Pause|Zeichen für Stille. Auch sie hat eine genaue Länge.
 Pedal|Das rechte Pedal lässt Töne weiterklingen.
 Pentatonik|Tonleiter mit nur fünf Tönen. Auf den schwarzen Tasten liegt eine fertig da.
 Phrase|Ein musikalischer Satz, ungefähr so lang wie ein Atemzug.
 Piano|Leise: p. Sehr leise ist pianissimo: pp.
+Plagalschluss|Die Musik endet mit IV und I, wie beim Amen.
+Polyrhythmus|Zwei verschiedene Teilungen gleichzeitig, zum Beispiel drei Töne gegen zwei.
+Pralltriller|Kurze Verzierung: Hauptton, Ton darüber, Hauptton.
+Presto|Sehr schnell.
 Punktierung|Ein Punkt hinter der Note macht sie um die Hälfte länger.
 Quarte|Vier Töne Abstand, zum Beispiel von C nach F.
 Quinte|Fünf Töne Abstand, zum Beispiel von C nach G.
 Quintenzirkel|Ordnet alle Tonarten nach ihren Vorzeichen.
 Ritardando|Allmählich langsamer werden.
+Rondo|Ein Thema kommt immer wieder, dazwischen steht jedes Mal etwas Neues.
 Sechzehntelnote|Dauert einen Viertelschlag. Vier davon füllen einen Schlag.
 Sekunde|Zwei Töne Abstand, also direkte Nachbarn wie C und D.
 Septakkord|Dreiklang mit einer zusätzlichen Septime.
 Septime|Sieben Töne Abstand, zum Beispiel von C nach H.
 Sexte|Sechs Töne Abstand, zum Beispiel von C nach A.
+Sforzato|Ein einzelner Ton wird plötzlich stark betont: sf oder sfz.
+Sonatenform|Zwei Themen werden vorgestellt, verarbeitet und kehren zurück.
 Staccato|Kurz und getrennt. In den Noten ein Punkt über oder unter der Note.
 Subdominante|Der Akkord auf der vierten Stufe.
 Swing|Achtel werden ungleich gespielt: lang, kurz, lang, kurz.
 Synkope|Betonung dort, wo man sie nicht erwartet.
 Takt|Kleine Einheit mit fester Zahl von Schlägen, getrennt durch Taktstriche.
 Taktart|Die zwei Zahlen am Anfang. 3/4 heißt: drei Viertel in jedem Takt.
+Taktstrich|Die senkrechte Linie zwischen zwei Takten.
 Tempo|Wie schnell ein Stück gespielt wird.
 Terz|Drei Töne Abstand, zum Beispiel von C nach E.
 Tonart|Sagt, welcher Ton das Zuhause ist und welche Töne dazugehören.
 Tonika|Der Akkord auf der ersten Stufe, das Zuhause.
 Transponieren|Ein Stück in eine andere Tonart verschieben.
-Triole|Drei gleich lange Töne in der Zeit von zwei.
 Triller|Schneller Wechsel zwischen zwei Nachbartönen.
+Triole|Drei gleich lange Töne in der Zeit von zwei.
 Tritonus|Drei Ganztöne Abstand, zum Beispiel von F nach H. Klingt sehr gespannt.
+Trugschluss|Nach der V kommt überraschend die vi statt der I.
 Umkehrung|Derselbe Akkord, aber mit einem anderen Ton ganz unten.
+Untersetzen|Der Daumen geht unter der Hand hindurch zur nächsten Taste.
 Viertelnote|Dauert einen Schlag. Ein voller Kopf mit Hals.
 Violinschlüssel|Zeigt meistens die Noten der rechten Hand. Er kringelt sich um die Linie des G.
-Vorzeichen|Kreuze oder Be-Zeichen am Anfang der Zeile. Sie gelten für das ganze Stück.
+Vorschlag|Eine kleine Note, die ganz kurz vor der Hauptnote erklingt.
+Vorzeichen|Kreuz oder Be. Am Anfang der Zeile gelten sie für das ganze Stück und in jeder Oktave, vor einer einzelnen Note nur bis zum nächsten Taktstrich.
 Wiederholungszeichen|Doppelstrich mit zwei Punkten: Spiel den Abschnitt noch einmal.`.split('\n').map((x) => x.split('|'));
 export function lexicon() {
   sheet(`<h2>Musiklexikon</h2><input class="find" type="search" placeholder="Wort suchen" aria-label="Wort suchen" autocomplete="off"><div class="lex"></div>`, (d) => {

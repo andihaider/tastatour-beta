@@ -9,7 +9,7 @@ const FS = {
   std: { r: '1|231234|1|5', l: '5|432132|1|1' }, f: { r: '1|234123|1|4', l: '5|432132|1|1' }, b: { r: '1|231234|1|5', l: '4|321432|1|1' },
   bb: { r: '2|123123|4|4', l: '3|214321|3|3' }, eb: { r: '3|123412|3|3', l: '3|214321|3|3' }, ab: { r: '3|412312|3|3', l: '3|214321|3|3' },
   db: { r: '2|312341|2|2', l: '3|214321|3|3' }, fs: { r: '2|341231|2|2', l: '4|321321|4|4' },
-  fsm: { r: '3|412312|3|3', l: '4|321321|4|4' }, bbm: { r: '2|312341|2|2', l: '2|132143|2|2' }, ebm: { r: '3|123412|3|3', l: '2|143213|2|2' }, csm: { r: '3|412312|3|3', l: '3|214321|3|3' }, gsm: { r: '3|412312|3|3', l: '3|213214|3|3' },
+  fsm: { r: '3|412312|3|3', l: '4|321321|4|4' }, bbm: { r: '2|123123|4|4', l: '2|132143|2|2' }, ebm: { r: '3|123412|3|3', l: '2|143213|2|2' }, csm: { r: '3|412312|3|3', l: '3|214321|3|3' }, gsm: { r: '3|412312|3|3', l: '3|213214|3|3' },
 };
 const fsOf = (t, minor, mode) => (minor ? { b: 'b', f: 'f', bb: 'bbm', eb: 'ebm', 'd#': 'ebm', 'f#': 'fsm', 'c#': 'csm', 'g#': mode === 'moll' ? 'gsm' : 'csm', ab: mode === 'moll' ? 'gsm' : 'csm' } : { f: 'f', b: 'b', cb: 'b', bb: 'bb', eb: 'eb', ab: 'ab', db: 'db', 'c#': 'db', 'f#': 'fs', gb: 'fs' })[t] || 'std';
 const octFor = (t, lo) => { let o = 1; while (midi(t + o) < lo) o++; return o; };
@@ -135,7 +135,7 @@ export function sightSong(lv) {
       R.push(which === 'r' ? m : rest); L.push(which === 'l' ? m : rest); return;
     }
     R.push(say(rt, melody(rt, bi, root), bi === 0));
-    const dom = root === 4; let b = root > 3 && !P.near ? root - 7 : root; if (!P.near && midi(write(tone(lt, b, dom))) > 50) b -= 7; if (midi(write(tone(lt, b, dom))) < 37) b += 7;
+    const dom = root === 4; let b = root > 3 && !P.near ? root - 7 : root; if (!P.near && midi(write(tone(lt, b, dom))) > 50) b -= 7; if (midi(write(tone(lt, b, dom))) < (lv < 8 ? 41 : 37)) b += 7; // unter dem F liest man erst ab Stufe 8
     const x = (k) => write(tone(lt, b + k, dom)), beats = six ? 2 : meter[0], u = six ? 1.5 : 1;
     if (last || style === 'whole') L.push(style === 'whole' || !P.two ? `${x(0)}:${len}` : `${x(0)}+${x(4)}:${len}`);
     else if (style === 'half') L.push(six ? `${x(0)}:1.5 ${x(4)}:1.5` : beats === 3 ? `${x(0)}:2 ${x(4)}:1` : beats === 5 ? `${x(0)}:3 ${x(4)}:2` : beats === 2 ? `${x(0)}:1 ${x(4)}:1` : `${x(0)}:2 ${x(4)}:2`);

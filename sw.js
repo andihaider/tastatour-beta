@@ -1,7 +1,7 @@
 // Offline-Betrieb: alles wird beim ersten Besuch gespeichert. Bei Änderungen VERSION erhöhen.
-const VERSION = 'tastatour-d9a01b1e9f';
+const VERSION = 'tastatour-e11cf5e6fe';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['main', 'ui', 'fx', 'extra', 'concert', 'store', 'theory', 'songs', 'songs2', 'songs3', 'songs4', 'course', 'course2', 'gen', 'quizgen', 'train', 'game', 'import', 'draw', 'keys', 'audio', 'input', 'pitch', 'play', 'steps'].map((n) => `js/${n}.js`)];
+  ...['main', 'ui', 'fx', 'extra', 'concert', 'store', 'theory', 'fingering', 'songs', 'songs2', 'songs3', 'songs4', 'songs5', 'course', 'course2', 'course3', 'gen', 'quizgen', 'train', 'game', 'import', 'draw', 'keys', 'audio', 'input', 'pitch', 'play', 'steps'].map((n) => `js/${n}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('tastatour-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

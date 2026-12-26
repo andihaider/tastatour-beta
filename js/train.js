@@ -35,7 +35,7 @@ function gq(root, s) {
       const hear = () => { stopAll(); q.play(now() + .12); }; if (q.play) { hear(); box.querySelector('.again').onclick = hear; }
       box.querySelectorAll('.opts button').forEach((b) => (b.onclick = () => {
         if (!next.disabled) return; const ok = a[b.dataset.i].ok; b.classList.add(ok ? 'ok' : 'bad');
-        if (!ok) { if (clean) answer(root, false, null, !!q.play); clean = false; b.disabled = true; say(false, q.play ? 'Hör noch einmal genau hin.' : q.tip || 'Versuch eine andere Antwort.'); if (q.play) hear(); return; }
+        if (!ok) { if (clean) answer(root, false, null, !!q.play); clean = false; b.disabled = true; say(false, q.tip || (q.play ? 'Hör noch einmal genau hin.' : 'Versuch eine andere Antwort.')); if (q.play) hear(); return; }
         say(true, q.why); answer(root, clean || null, (i + 1) / s.n, !q.play && !!q.hear); next.disabled = false; dots[i].className = clean ? 'ok' : 'half'; if (clean) right++;
         if (!q.play && q.hear) { const t = now() + .05; q.hear.forEach((m) => playNote(m, { t, dur: .9, vel: .5 })); }
       }));
@@ -116,8 +116,8 @@ function jam(root, s) {
     const scale = scaleTones(s.scale[0], s.scale[1]).map((p) => pcOf(midi(write(p)))), len = s.beats || 4, bpm = s.bpm || 84, ch = s.prog, mic = input.micOn();
     root.innerHTML = `<div class="txt"><h2>${s.title}</h2><p>${s.text}</p></div><div class="jamb"><div class="now"></div><div class="nx"></div><div class="beat">${Array.from({ length: len }, () => '<i></i>').join('')}</div></div><p class="fb" aria-live="polite"></p><div class="foot"><button class="btn ghost" data-q hidden>Fertig</button><button class="btn" data-g>Band starten</button></div><div class="keysbox"></div>`;
     const q = (x) => root.querySelector(x), keys = new Keys(q('.keysbox'), 60, 84, { grow: true }), fb = q('.fb'), g = q('[data-g]');
-    const paint = (c) => { keys.clear(); const t = chordTones(c).map((x) => pcOf(x.midi)); for (let m = keys.lo; m <= keys.hi; m++) { if (t.includes(pcOf(m))) keys.mark(m, 'mark'); else if (scale.includes(pcOf(m))) keys.mark(m, 'soft'); } };
-    q('.now').textContent = symText(ch[0]); q('.nx').textContent = `dann ${symText(ch[1 % ch.length])}`; paint(ch[0]); fb.textContent = mic ? 'Nimm am besten Kopfhörer oder stell die Band leise.' : 'Orange sind die Akkordtöne, grün passt auch.';
+    const paint = (c) => { keys.clear(); const t = chordTones(c).map((x) => pcOf(x.midi)); for (let m = keys.lo; m <= keys.hi; m++) { if (t.includes(pcOf(m)) || (s.plain && scale.includes(pcOf(m)))) keys.mark(m, 'mark'); else if (scale.includes(pcOf(m))) keys.mark(m, 'soft'); } };
+    q('.now').textContent = s.plain ? '♪' : symText(ch[0]); q('.nx').textContent = s.plain ? '' : `dann ${symText(ch[1 % ch.length])}`; paint(ch[0]); fb.textContent = s.plain ? 'Alle farbigen Tasten passen.' : mic ? 'Nimm am besten Kopfhörer oder stell die Band leise.' : 'Orange sind die Akkordtöne, grün passt auch.';
     let run = false, off, start, next, lastBar = -1, n = 0, good = 0, onChord = 0, cur = ch[0], quietBars = new Set(), bars = 0; const rounds = s.rounds || 3, total = ch.length * rounds;
     const T = (b) => start + (b * 60) / bpm, swing = s.style === 'swing' || s.style === 'blues';
     const band = (bar) => {
@@ -128,7 +128,7 @@ function jam(root, s) {
       for (let k = 0; k < len; k++) click(T(b0 + k + (swing && k % 2 === 0 && 0)), k === 0);
     };
     const stop = () => { run = false; off?.(); stopAll(); if (!root.isConnected) return; const part = n ? Math.round((good / n) * 100) : 0;
-      fb.textContent = mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
+      fb.textContent = s.plain && n ? 'Das hast du gerade selbst erfunden.' : mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
       g.textContent = 'Weiter'; g.onclick = () => done({ score: null, jam: true }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
     const go = () => {
       run = true; n = good = onChord = bars = 0; quietBars = new Set(); start = now() + .3 + (len * 60) / bpm; next = 0; lastBar = -1; q('[data-q]').hidden = true; g.textContent = 'Stopp'; g.onclick = stop; fb.textContent = 'Zähl mit …';
@@ -139,7 +139,7 @@ function jam(root, s) {
         if (!run) return; if (!root.isConnected) { run = false; off?.(); stopAll(); return; }
         const pos = ((now() - start) * bpm) / 60; while (next < total && T(next * len) < now() + .5) band(next++);
         const bar = Math.floor(pos / len); q('.beat').childNodes.forEach((e, i) => e.classList.toggle('on', pos >= 0 && Math.floor(pos) % len === i));
-        if (bar !== lastBar && bar >= 0 && bar < total) { lastBar = bar; bars++; cur = ch[bar % ch.length]; q('.now').textContent = symText(cur); q('.nx').textContent = bar + 1 < total ? `dann ${symText(ch[(bar + 1) % ch.length])}` : 'letzter Takt'; paint(cur); const tip = s.tips?.[Math.floor(bar / ch.length) % s.tips.length]; fb.textContent = tip || ''; }
+        if (bar !== lastBar && bar >= 0 && bar < total) { lastBar = bar; bars++; cur = ch[bar % ch.length]; q('.now').textContent = s.plain ? '♪' : symText(cur); q('.nx').textContent = bar + 1 >= total ? 'letzter Takt' : s.plain ? '' : `dann ${symText(ch[(bar + 1) % ch.length])}`; paint(cur); const tip = s.tips?.[Math.floor(bar / ch.length) % s.tips.length]; fb.textContent = tip || ''; }
         if (pos >= total * len + .5) return stop(); requestAnimationFrame(loop);
       }; loop();
     };

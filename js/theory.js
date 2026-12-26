@@ -1,4 +1,5 @@
 // Notennamen (deutsch: H statt B), Notensystem-Positionen, Tonfolgen einlesen
+import { complete } from './fingering.js';
 const STEP = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const DE = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
 export const nameOf = (m) => DE[((m % 12) + 12) % 12];
@@ -69,7 +70,7 @@ const cache = new Map();
 /** Lied → Noten, nach Zeit gruppierte Ereignisse, Takte */
 export function compile(song) {
   if (cache.has(song)) return cache.get(song);
-  if (song.data) { const d = song.data(); ties(d.notes); accidentals(d.notes, song.key || 0); cache.set(song, d); return d; }
+  if (song.data) { const d = song.data(); ties(d.notes); accidentals(d.notes, song.key || 0); complete(d.notes); cache.set(song, d); return d; }
   const [num, den] = song.meter || [4, 4];
   const barBeats = (num * 4) / den;
   const o = { unit: song.unit, pickup: song.pickup, barBeats };
@@ -87,6 +88,8 @@ export function compile(song) {
   if (song.dyn) dynamics(c, song.dyn);
   if (song.sym) c.chords = symbols(song.sym, vs[0].bars);
   ties(c.notes); accidentals(c.notes, song.key || 0);
+  // Blattspiel und Notenbeispiele bleiben ohne Zahlen
+  if (song.level) complete(c.notes);
   cache.set(song, c);
   return c;
 }

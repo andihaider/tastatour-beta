@@ -162,9 +162,9 @@ export function drawScore(ctx, w, h, c, v) {
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const dot = (s) => (g.up ? 1 : -1) === s && g.ns.some((n) => /[!>]/.test(n.art || ''));
-      if (v.fingers !== false && g.ns.some((n) => n.finger)) {
+      if (v.fingers !== false && g.ns.some((n) => n.finger && !n.easy)) {
         ctx.font = `700 ${Math.max(11, sp * 1.15)}px ${FONT}`; ctx.fillStyle = '#566457';
-        const fs = g.ns.map((n) => n.finger).filter(Boolean).reverse(), lh = sp * 1.15;
+        const fs = g.ns.map((n) => !n.easy && n.finger).filter(Boolean).reverse(), lh = sp * 1.15;
         const trip = g.beam && Math.abs(g.dur - 1 / 3) < .01 ? sp * 1.1 : 0, hi0 = Math.min(base[q] - 4 * sp, Y(q, hi) - sp, g.up && g.dur < 4 ? (g.beam ? g.beam.y - trip : Y(q, hi) - 3.3 * sp) : 1e9, dot(-1) ? Y(q, hi) - sp * 1.7 : 1e9), room = fs.length * lh + sp * .7;
         // Unter einen hohen Bogen passt der Fingersatz noch darunter
         const hiY = Math.max(g.slur === -1 && hi0 - g.arc < room ? Math.min(hi0, g.arc) : hi0, q === hs[0] ? sp * 1.6 + (fs.length - 1) * lh : 0);
@@ -250,9 +250,9 @@ const kept = new Set(); let tm;
 export const redraw = (cv, f) => { cv._draw = f; kept.add(cv); f(); };
 if (typeof addEventListener === 'function') addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => kept.forEach((c) => (c.isConnected ? c._draw() : kept.delete(c))), 120); });
 export const snippet = (cv, o) => redraw(cv, () => cv.clientWidth && sketch(cv, o));
-function sketch(cv, { notes, clef = 'g', names = false, caption, meter, key, plain = true, fingers = false, rep, dyn }) {
-  const hand = clef === 'f' ? 'l' : 'r', c = compile({ [hand]: notes, meter, dyn, id: 's' });
+function sketch(cv, { notes, clef = 'g', names = false, caption, meter, key, plain = true, fingers = false, rep, dyn, bars = false }) {
+  const hand = clef === 'f' ? 'l' : 'r', c = compile({ [hand]: notes, meter, dyn, key, id: 's' });
   const { ctx, w, h } = fit(cv), { sp } = layout(h, hand, names);
   const x0 = headWidth(sp, key, !!meter) + sp * (c.notes.some((n) => n.acc != null) ? 3.6 : 2), px = Math.min(64, (w - x0 - 8) / Math.max(1, c.end));
-  drawScore(ctx, w, h, c, { hands: hand, names, fingers, pos: 0, px, x0: x0 + (c.notes.length === 1 ? (w - x0) * .3 : 0), plain, caption, rep, free: !dyn, still: true, key, showMeter: !!meter, paper: '#fffdf8' });
+  drawScore(ctx, w, h, c, { hands: hand, names, fingers, pos: 0, px, x0: x0 + (c.notes.length === 1 && !c.rests.length ? (w - x0) * .3 : 0), ...(bars ? { only: [0, c.bars - 1] } : {}), plain, caption, rep, free: !dyn && !bars, still: true, key, showMeter: !!meter, paper: '#fffdf8' });
 }
