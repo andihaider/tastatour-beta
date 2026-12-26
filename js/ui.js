@@ -17,9 +17,11 @@ const P = {
 export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 export const stars = (n, fresh = 0, of = 3) => `<span class="stars" role="img" aria-label="${n} von ${of} Sternen">${Array.from({ length: of }, (_, i) => `<b class="${i < n ? 'on' : ''}${i < n && i >= n - fresh ? ' new' : ''}" style="--i:${i}">${icon('star')}</b>`).join('')}</span>`;
 
-let lock;
-export async function wake(on) {
-  try { if (on && lock?.released) lock = null; if (on) lock ||= await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { lock = null; }
+let lock = null, want = false, turn = Promise.resolve();
+/** Bildschirm anlassen. Aufrufe laufen nacheinander, damit nie zwei Sperren übrig bleiben */
+export function wake(on) {
+  want = on;
+  return (turn = turn.then(async () => { try { if (lock?.released) lock = null; if (want && !lock) lock = (await navigator.wakeLock?.request('screen')) || null; else if (!want && lock) { const l = lock; lock = null; await l.release(); } } catch { lock = null; } }));
 }
 /** Text vorlesen, für alle, die noch nicht so gern lesen */
 export function speak(text) {

@@ -1,5 +1,5 @@
 // Klang: Klavierton wird berechnet (keine Sample-Dateien nötig), dazu das Metronom
-let ctx, out;
+let ctx, out, broke, still = 0, lastT = -1;
 const buffers = new Map();
 export const now = () => performance.now() / 1000;
 
@@ -7,6 +7,9 @@ export function audio() {
   if (!ctx) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari: Ton auch bei Stummschalter */ }
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    // Siri, Anruf oder Kopfhörerwechsel halten den Ton an, manchmal ohne dass die Seite verschwindet
+    ctx.onstatechange = () => { if (ctx.state === 'running' || document.hidden) return; ctx.resume().catch(() => {}); setTimeout(() => ctx.state !== 'running' && !document.hidden && broke?.(), 500); };
+    addEventListener('touchend', () => ctx.state !== 'running' && ctx.resume().catch(() => {}), { passive: true });
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
     out = ctx.createGain(); out.gain.value = 0.9;
@@ -19,6 +22,15 @@ export function audio() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return ctx;
 }
+/** Wird gerufen, wenn der Ton stehen bleibt und nicht von allein zurückkommt */
+export const onBreak = (f) => (broke = f);
+/** Einmal je Sekunde: Läuft die Audio-Uhr wirklich? Manche iPhones melden „läuft“ und stehen trotzdem */
+export function pulse() {
+  if (!ctx || ctx.state !== 'running') return; still = ctx.currentTime === lastT ? still + 1 : 0; lastT = ctx.currentTime;
+  if (still === 2) ctx.suspend().then(() => ctx.resume()).catch(() => {}); else if (still === 5) broke?.();
+}
+/** Verzögerung der Tonausgabe in Sekunden, zum Beispiel bei Bluetooth-Kopfhörern */
+export const outLag = () => { const x = ctx?.outputLatency; return x > .04 && x < 2 ? Math.min(.35, x) : 0; };
 /** Zeit der Seite → Zeit der Audio-Uhr */
 const at = (t) => (t ? Math.max(ctx.currentTime, ctx.currentTime + t - now()) : ctx.currentTime);
 

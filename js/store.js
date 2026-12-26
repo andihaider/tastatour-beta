@@ -8,7 +8,7 @@ const fresh = () => ({
   settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', band: 'auto', sound: 'fluegel', symbols: 'de', small: false, tune: 0 },
   hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
-  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {},
+  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {},
 });
 const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/;
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -32,8 +32,8 @@ let warned = false;
 // Zweitkopie in einer eigenen Datenbank, falls der erste Speicher beschädigt, voll oder leer ist
 const idb = !!globalThis.indexedDB, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let dbp, copyT = 0, stale = false;
-const db = () => (dbp ||= new Promise((ok, no) => { const r = indexedDB.open('tastatour-kopie', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
-const tx = async (mode, f) => { const s = (await db()).transaction('s', mode).objectStore('s'), r = f(s); return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+const db = () => (dbp ||= new Promise((ok, no) => { const r = indexedDB.open('tastatour-kopie', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => { r.result.onclose = () => (dbp = null); ok(r.result); }; r.onerror = () => { dbp = null; no(r.error); }; }));
+const tx = async (mode, f) => { let c = await db(); try { c.transaction('s'); } catch { dbp = null; c = await db(); } const s = c.transaction('s', mode).objectStore('s'), r = f(s); return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
 const copy = () => { clearTimeout(copyT); copyT = 0; return data.ready && !stale && idb ? tx('readwrite', (s) => s.put(JSON.stringify(data), 'stand' + end(ME))).catch(() => {}) : null; };
 const later = () => { if (idb && !stale) copyT ||= setTimeout(copy, 4000); };
 const fetchCopy = async (key, ms) => { try { const raw = JSON.parse(await Promise.race([tx('readonly', (s) => s.get(key)), wait(ms)])); return raw?.v === 1 && raw.ready ? raw : null; } catch { return null; } };

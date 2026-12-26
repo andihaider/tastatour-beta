@@ -1,13 +1,15 @@
 // Eine Eingabe für alles: Mikrofon, USB-/Bluetooth-MIDI oder Tasten auf dem Bildschirm
 import { NoteListener } from './pitch.js';
-import { audio, now, playNote, onChime } from './audio.js';
+import { audio, now, playNote, onChime, onBreak, pulse } from './audio.js';
 import { store } from './store.js';
 import { pcOf } from './theory.js';
 
 let starting = null, lost = false, stream, analyser, source, listener, buf, raf, lastTick = 0, midiAccess;
 let quietUntil = 0;           // eigene Töne der App nicht mithören
 let want = null;              // { midis, left:Set, hit, wrong, part }
-onChime((sec) => input.quiet(sec));
+onChime((sec) => input.quiet(sec)); onBreak(() => { if (stream) { input.stopMic(); lost = true; input.onLost?.(); } });
+const last = new Map(); // zuletzt gedrückt je Taste: { k: Eingang und Kanal, t }
+let beat = 0;
 let offs = [];                // Abstand der letzten klaren Töne zur reinen Stimmung, in Cent
 const taps = new Set(), heard = new Set();
 export const input = {
@@ -20,19 +22,22 @@ export const input = {
   startMic() { return stream ? Promise.resolve(true) : (starting ||= this._open().finally(() => (starting = null))); },
   async _open() {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('mic'), { name: 'NotSupportedError' });
+    const ctx = audio(); // legt beim ersten Mal „nur abspielen“ fest, darum vor der Umstellung
     try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* nur Safari */ }
-    const ctx = audio();
     let s;
     try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari */ } throw e; }
     if (document.hidden) { s.getTracks().forEach((t) => t.stop()); lost = true; throw new Error('hidden'); }
     stream = s; lost = false; audio(); // iPhones halten den Klang beim Einschalten des Mikrofons manchmal an
-    stream.getAudioTracks()[0].onended = () => { this.stopMic(); lost = true; };
+    const tr = stream.getAudioTracks()[0], gone = () => { if (stream !== s) return; this.stopMic(); lost = true; this.onLost?.(); };
+    tr.onended = gone; tr.onmute = () => setTimeout(() => tr.muted && !document.hidden && gone(), 900);
+    try {
     source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser(); analyser.fftSize = NoteListener.SIZE;
     source.connect(analyser);
     buf = new Float32Array(NoteListener.SIZE);
     listener = new NoteListener(ctx.sampleRate, store.d.settings.tune);
     if (want) listener.expect(want.midis);
+    } catch (e) { this.stopMic(); throw e; }
     raf = requestAnimationFrame(tick);
     return true;
   },
@@ -46,17 +51,19 @@ export const input = {
     if (!navigator.requestMIDIAccess) throw new Error('midi');
     midiAccess ||= await navigator.requestMIDIAccess();
     const bind = () => midiAccess.inputs.forEach((i) => (i.onmidimessage = ({ data: [s, n, v] }) => {
+      // Manche Keyboards senden jeden Ton doppelt, auf zwei Kanälen oder Eingängen
+      if ((s & 0xf0) === 0x90 && v > 0) { const k = `${i.id}:${s & 15}`, p = last.get(n), t = now(); if (p && p.k !== k && t - p.t < .03) return; last.set(n, { k, t }); }
       if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true, v / 127);
       else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) press(n, 'midi', false);
     }));
-    midiAccess.onstatechange = bind; bind();
+    midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected') this.onGone?.(); }; bind();
     return midiAccess.inputs.size;
   },
   /** Gewählte Eingabe starten; bei Problemen bleibt die Bildschirmtastatur */
   async ensure() {
     try {
       if (this.mode === 'mic') await this.startMic();
-      if (this.mode === 'midi') await this.startMidi();
+      if (this.mode === 'midi' && !(await this.startMidi())) return false;
       return true;
     } catch { return false; }
   },
@@ -96,7 +103,7 @@ function press(midi, src, down, vel = null) {
 
 function tick() {
   raf = requestAnimationFrame(tick);
-  const t = now();
+  const t = now(); if (t - beat > 1) { beat = t; pulse(); }
   if (!analyser || t - lastTick < 0.014) return;
   lastTick = t;
   if (t < quietUntil) { listener.usedOnset = listener.onsetT = t; return; }

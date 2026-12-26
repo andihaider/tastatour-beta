@@ -5,7 +5,7 @@ import { Keys } from './keys.js';
 import { Player } from './play.js';
 import { input } from './input.js';
 import { songById } from './songs.js';
-import { now, click, playNote, stopAll, chime, warm } from './audio.js';
+import { now, click, playNote, stopAll, chime, warm, outLag } from './audio.js';
 import { store, rateNote, strength, bump, dayKey, daysAgo } from './store.js';
 import { icon, stars, esc, speak, hush, sheet } from './ui.js';
 import { more } from './train.js';
@@ -168,7 +168,7 @@ function rhythm(root, s) {
     let word = '', wordT = 0, beat = -99;
     const go = (demo) => {
       const id = ++run; root.classList.add('busy'); word = ''; beat = -99; say.textContent = ''; B('s').hidden = true; st.clear(); stopAll(); off?.();
-      const start = now() + .3 + (beats * 60) / bpm, T = (b) => start + (b * 60) / bpm, tol = Math.min(.17, 60 / bpm * Math.min(.24, Math.min(...ev.map((e, i) => (ev[i + 1]?.t ?? len) - e.t)) * .48)), lag = input.micOn() ? store.d.settings.lag : 0;
+      const start = now() + .3 + (beats * 60) / bpm, T = (b) => start + (b * 60) / bpm, tol = Math.min(.17, 60 / bpm * Math.min(.24, Math.min(...ev.map((e, i) => (ev[i + 1]?.t ?? len) - e.t)) * .48)), lag = input.micOn() ? store.d.settings.lag : outLag();
       for (let b = -beats; b < len - .01; b += ck) click(T(b), Math.abs(((b % beats) + beats) % beats) < .01);
       if (demo) ev.forEach((e) => playNote(67, { t: T(e.t), dur: .25 }));
       let extra = 0; const hit = new Set(), offs = [];
@@ -251,6 +251,7 @@ function remember(song, hands, spot, fixed) {
   if (!songById(song.id) || song.id === 'gen') return; const l = store.d.spots, k = l.find((x) => x.id === song.id && x.a === spot[0]);
   const day = (n) => dayKey(daysAgo(-n));
   if (fixed) { store.d.repaired = (store.d.repaired || 0) + 1; bump('spot'); if (k) { k.ok = (k.ok || 0) + 1; k.due = day(k.ok > 1 ? 7 : 1); if (k.ok > 2) l.splice(l.indexOf(k), 1); } else l.push({ id: song.id, hands, a: spot[0], b: spot[1], ok: 1, due: day(1) }); }
+  else if (k) { if (k.due <= dayKey()) k.due = day(2); }
   else if (!k) l.push({ id: song.id, hands, a: spot[0], b: spot[1], ok: 0, due: day(1) });
   while (l.length > 12) l.shift(); store.save();
 }
@@ -288,7 +289,7 @@ export function practise(root, o, ctx) {
       const pct = Math.round(r.acc * 100), errs = Array.from({ length: r.to - r.from + 1 }, (_, i) => r.errors[r.from + i] || 0), spot = weakest(r), hard = spot && errs.length > 2 && r.acc < .97 && r.acc >= .2, slowly = r.mode === 'tempo' && r.acc < .4;
       // Auf der Liedseite geht es von selbst eine Stufe weiter: erst in Ruhe, dann im Takt, dann schneller
       const up = !o.flow || r.acc < .9 ? null : r.mode === 'wait' ? ['Jetzt im Takt', { mode: 'tempo', speed: .7 }] : r.speed < .99 ? ['Etwas schneller', { mode: 'tempo', speed: Math.min(1, r.speed + .1) }] : null;
-      if (hard) remember(o.song, r.hands, spot, false);
+      if (hard && r.acc < .88) remember(o.song, r.hands, spot, false); // Kleine Patzer kommen nicht gleich in den Tagesplan
       const off = r.mode === 'tempo' && r.hits > 4 ? (r.offset > .07 ? 'Du bist etwas hinter dem Klick. Hör beim Spielen auf ihn.' : r.offset < -.07 ? 'Du bist dem Klick etwas voraus. Atme und warte auf ihn.' : 'Dein Timing sitzt.') : '';
       const brief = o.brief && r.acc >= .85, look = r.acc >= .1 && r.notes?.some((e) => !e.clean || Math.abs(e.off || 0) > .1);
       if (r.acc >= .999) bump('clean'); if (r.mode === 'tempo' && r.acc >= .8) bump('song');

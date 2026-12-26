@@ -3,7 +3,7 @@ import { compile, eventsOf, isBlack, nameOf, nameP, chordTones, voicing } from '
 import { drawScore, fit, xScale, headWidth, COL } from './draw.js';
 import { Keys } from './keys.js';
 import { input } from './input.js';
-import { now, playNote, click, stopAll, warm } from './audio.js';
+import { now, playNote, click, stopAll, warm, outLag } from './audio.js';
 import { store } from './store.js';
 import { icon, wake, toast } from './ui.js';
 import { answer } from './fx.js';
@@ -40,7 +40,7 @@ export class Player {
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
     this.bpm = o.song.bpm * this.speed;
     this.clicks = this.beats(); this.build(); this.start();
-    this.onHide = () => { if (document.hidden) this.pause(); }; document.addEventListener('visibilitychange', this.onHide);
+    this.onHide = () => { if (document.hidden) this.pause(); }; document.addEventListener('visibilitychange', this.onHide); this.onHalt = () => this.pause(); addEventListener('halt', this.onHalt);
   }
   /** Zählzeiten aus den echten Taktlängen: stimmt auch bei Auftakt und Taktwechsel */
   beats() {
@@ -143,12 +143,12 @@ export class Player {
   }
   // ——— Takt-Modus
   judge() {
-    const t = now(), lag = input.micOn() ? store.d.settings.lag : 0.01;
+    const t = now(), late = outLag(), lag = input.micOn() ? store.d.settings.lag : 0.01 + late;
     while (this.i < this.events.length) {
       const e = this.events[this.i], T = this.time(e.t), nx = this.events[this.i + 1];
       const gap = nx ? this.time(nx.t) - T : 1, tol = Math.min(.26, gap * .45);
       const mic = input.micOn();
-      if (t > (mic ? Math.min(T + tol + lag + .14, T + gap + lag + .1) : T + tol + .02)) {
+      if (t > (mic ? Math.min(T + tol + lag + .14, T + gap + lag + .1) : T + tol + .02 + late)) {
         this.err(e); e.notes.forEach((n) => this.state.set(n, 'miss')); if (this.armed === e) input.clear(); this.i++; continue;
       }
       if (t > T - tol && this.armed !== e) {
@@ -281,9 +281,9 @@ export class Player {
     const sorted = [...this.offsets].sort((a, b) => a - b), med = sorted.length ? sorted[sorted.length >> 1] : 0;
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
-    const lag = input.micOn() ? store.d.settings.lag : 0;
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - (input.micOn() ? store.d.settings.lag : 0), hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: feel(this.vels, this.c, this.hands), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
+    const lag = input.micOn() ? store.d.settings.lag : outLag();
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: feel(this.vels, this.c, this.hands), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
       notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
-  stop() { this.dead = true; document.removeEventListener('visibilitychange', this.onHide); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }
+  stop() { this.dead = true; document.removeEventListener('visibilitychange', this.onHide); removeEventListener('halt', this.onHalt); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }
 }

@@ -1,5 +1,8 @@
 // Notensatz auf Canvas: Schlüssel, Notenköpfe, Balken, Pausen, Hilfslinien
 import { stepOf, nameP, compile, symText } from './theory.js';
+// Safari vor Version 16 kennt keine abgerundeten Rechtecke
+const C2 = globalThis.CanvasRenderingContext2D?.prototype;
+if (C2 && !C2.roundRect) C2.roundRect = function (x, y, w, h, r = 0) { r = Math.max(0, Math.min([].concat(r)[0] || 0, w / 2, h / 2)); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 
 export const COL = { r: '#ad5722', l: '#2f6f9f', ink: '#24352c', ok: '#2f7d4f', miss: '#b3b5a4' };
 

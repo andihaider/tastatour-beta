@@ -46,7 +46,7 @@ export class Keys {
     const live = new Map();
     const at = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.k'); return k && this.el.contains(k) ? +k.dataset.m : null; };
     const down = (e) => { const m = at(e); if (m == null) return; const h = input.touch(m); this.map.get(m).classList.add('down'); live.set(e.pointerId, { m, h }); };
-    const up = (e) => { const l = live.get(e.pointerId); if (!l) return; l.h.stop(); this.map.get(l.m).classList.remove('down'); live.delete(e.pointerId); };
+    const up = (e) => { const l = live.get(e.pointerId); if (!l) return; l.h.stop(); this.map.get(l.m)?.classList.remove('down'); live.delete(e.pointerId); };
     this.el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.el.setPointerCapture?.(e.pointerId); down(e); });
     this.el.addEventListener('pointermove', (e) => { const l = live.get(e.pointerId); if (l && at(e) !== l.m) { up(e); down(e); } });
     for (const t of ['pointerup', 'pointercancel']) this.el.addEventListener(t, up);

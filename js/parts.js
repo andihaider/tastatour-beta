@@ -46,7 +46,8 @@ function joins(all, list) {
 export function nextUp(song, c, skip = '') {
   const o = overview(song, c), today = dayKey(), by = new Map(o.list.map((x) => [x.key, x])), rung = (x, n = x.n) => ({ k: 'rung', x, i: n, ...x.R[n], a: x.a, b: x.b });
   const due = o.list.filter((x) => x.slow && x.due && x.due <= today).sort((p, q) => (p.due < q.due ? -1 : 1))[0];
-  if (due) return { ...rung(due, due.n - 1), k: 'fresh' };
+  // Höchstens zwei Auffrischungen am Tag, solange noch Neues offen ist
+  if (due && (o.P.fr?.day !== today || o.P.fr.n < 2 || o.list.every((x) => x.slow))) return { ...rung(due, due.n - 1), k: 'fresh' };
   const j = o.pairs.find((p) => (o.P.j[p.key] || 0) < 2 && by.get(p.kx).slow && by.get(p.ky).slow);
   // Erst nur der letzte Takt davor und der erste danach, dann beide Abschnitte ganz
   if (j) { const [p, q] = [j.kx, j.ky].map((k) => by.get(k).R.at(-1).hands), small = !o.P.j[j.key] && j.b - j.a > 1; return { k: 'join', j, small, hands: p === q ? p : 'b', mode: 'tempo', speed: .6, t: small ? 'Der Übergang' : 'Zusammensetzen', a: small ? j.mid[0] : j.a, b: small ? j.mid[1] : j.b }; }
@@ -64,7 +65,7 @@ export function mark(song, step, acc, tries = 1) {
   if (step.k === 'join') { if (ok) P.j[step.j.key] = step.small ? 1 : 2; } else if (step.k === 'all') { if (ok) P.all = 1; }
   else if (step.x) {
     const s = (P.s[step.x.key] ||= { n: 0 }), L = step.x.R.length;
-    if (step.k === 'fresh') { if (ok) { s.n = Math.max(s.n, step.i + 1); s.gap = Math.min(30, (s.gap || 1) * 2); s.due = later(s.gap); } else if (tries > 1 && s.drop !== dayKey()) { s.drop = dayKey(); s.n = Math.max(L - SPEEDUP - 1, s.n - 1); s.gap = 1; if (s.n < L - SPEEDUP) delete s.due; else s.due = later(1); } }
+    if (step.k === 'fresh') { P.fr = { day: dayKey(), n: (P.fr?.day === dayKey() ? P.fr.n : 0) + 1 }; if (ok) { s.n = Math.max(s.n, step.i + 1); s.gap = Math.min(30, (s.gap || 1) * 2); s.due = later(s.gap); } else if (tries > 1 && s.drop !== dayKey()) { s.drop = dayKey(); s.n = Math.max(L - SPEEDUP - 1, s.n - 1); s.gap = 1; if (s.n < L - SPEEDUP) delete s.due; else s.due = later(1); } }
     else if (ok) { s.n = Math.max(s.n, step.i + 1); if (step.i >= L - SPEEDUP - 1) { s.gap = Math.max(1, s.gap || 1); s.due = later(s.gap); } }
     s.day = dayKey();
   }
@@ -72,9 +73,9 @@ export function mark(song, step, acc, tries = 1) {
 }
 /** Heute genug geschafft, um den Block im Training abzuhaken? */
 export const enough = (song, c) => { const w = store.d.parts[song.id]?.won; return w?.day === dayKey() && (w.n > 1 || nextUp(song, c).k === 'whole'); };
-/** Läuft gerade ein Übeplan? Zuerst Fälliges, dann das Wunschlied, dann der zuletzt geübte. Nach zwei Wochen Pause ruht er */
+/** Läuft gerade ein Übeplan? Zuerst Fälliges, dann das Wunschlied, dann der zuletzt geübte. Nach einem Monat Pause ruht er */
 export function activePlan(songById, compile) {
-  const today = dayKey(), old = dayKey(daysAgo(14)), g = store.d.goal, l = [];
+  const today = dayKey(), old = dayKey(daysAgo(30)), g = store.d.goal, l = [];
   for (const [id, P] of Object.entries(store.d.parts)) { const s = songById(id); if (!s || P.off || (P.last || P.day || '') < old) continue; const o = overview(s, compile(s)), due = o.list.some((x) => x.slow && x.due && x.due <= today); if (due || !o.done) l.push({ id, due, last: P.last || P.day || '' }); }
   return l.sort((a, b) => b.due - a.due || (b.id === g) - (a.id === g) || b.last.localeCompare(a.last))[0]?.id || null;
 }
