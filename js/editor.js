@@ -22,7 +22,7 @@ export function lastBar(ev, at, L) { const end = sum(ev.slice(0, at)); if (Math.
 
 /** Titel, Taktart, Tonart, Tempo. go(Angaben) */
 export function head(o, go, label = 'Los geht’s') {
-  sheet(`<h2>${o.src ? 'Angaben zum Stück' : 'Noten eintippen'}</h2>${o.src ? '' : '<p class="cap">Du hast dein Stück auf Papier oder als PDF? Tipp es hier ab, dann kannst du es mit Tastatour üben. Taktart und Vorzeichen stehen am Anfang der ersten Zeile. Fängt es mitten im Takt an, füll den Anfang mit Pausen.</p>'}
+  sheet(`<h2>${o.src ? 'Angaben zum Stück' : 'Noten abtippen'}</h2>${o.src ? '' : '<p class="cap">Tipp dein Stück vom Blatt ab, dann kannst du es hier üben. Taktart und Vorzeichen stehen ganz am Anfang der ersten Zeile. Beginnt es mitten im Takt, setz zuerst Pausen.</p>'}
     <label class="f">Titel<input id="nt" maxlength="60" autocomplete="off" value="${esc(o.title || '')}" placeholder="Wie heißt das Stück?"></label>
     <div class="duo"><label class="f">Taktart<select id="nm">${METERS.map((m) => `<option ${m === (o.meter || [4, 4]).join('/') ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
     <label class="f">Vorzeichen<select id="nk">${Array.from({ length: 13 }, (_, i) => i - 6).map((k) => `<option value="${k}" ${k === (o.key || 0) ? 'selected' : ''}>${k ? `${Math.abs(k)} ${k > 0 ? 'Kreuz' : 'B'}${Math.abs(k) > 1 && k > 0 ? 'e' : ''}` : 'keine'}</option>`).join('')}</select></label></div>
@@ -38,7 +38,7 @@ const sign = (d) => { const open = d > 1, x = d > 2 ? 12 : 9.5; return `<svg vie
 export function edit(app, o, save, back) {
   const s = { hand: 'r', d: 1, dot: false, tri: false, chord: false, at: { r: o.src.r.length, l: o.src.l.length }, base: { r: 57, l: 41 } }, undo = [], L = () => (o.meter[0] * 4) / o.meter[1];
   audio(); let made, comp, view, off = () => {}, keys, playing = 0;
-  app.className = 'full'; app.innerHTML = `<div class="screen ed"><header class="top"><button class="ic" data-x aria-label="Speichern und schließen">${icon('back')}</button><button class="tt" data-head></button><button class="ic" data-undo aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 010 11h-3"/></svg></button><button class="ic" data-play aria-label="Anhören">${icon('ear')}</button></header>
+  app.className = 'full'; app.innerHTML = `<div class="screen ed"><header class="top"><button class="ic" data-x aria-label="Speichern und schließen">${icon('back')}</button><button class="tt" data-head></button><button class="ic" data-undo aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 010 11h-3"/></svg></button><button class="ic" data-play aria-label="Anhören">${icon('ear')}</button><button class="fin" data-fin hidden>Fertig</button></header>
     <canvas class="edc" aria-label="Notenblatt. Tipp auf eine Note, um dorthin zu springen"></canvas><p class="edi" aria-live="polite"></p>
     <div class="edt"><div class="seg" role="group" aria-label="Hand"><button data-h="r">Rechts</button><button data-h="l">Links</button></div>
       <div class="lens" role="group" aria-label="Notenwert">${LEN.map(([d, t]) => `<button data-d="${d}" aria-label="${t}">${sign(d)}</button>`).join('')}<button data-dot aria-label="Punktiert"><b>·</b></button><button data-tri aria-label="Triole"><b>3</b></button><button data-tie aria-label="Haltebogen: markierten Ton um den gewählten Notenwert verlängern"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 12c4 8 14 8 18 0-4 5-14 5-18 0z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button></div>
@@ -63,7 +63,7 @@ export function edit(app, o, save, back) {
   const draw = () => {
     make(); paint(); if (undo.length) { clearTimeout(timer); timer = setTimeout(() => app.contains($('.ed')) && store(), 1500); } $('.edi').textContent = label(); $('.tt').innerHTML = `<strong>${esc(o.title)}</strong><small>${o.meter.join('/')}, ${keyName(o.key, false)} oder ${keyName(o.key, true)}</small>`;
     $$('[data-h]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.h === s.hand)); $$('[data-d]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.d === s.d)); $('[data-dot]').setAttribute('aria-pressed', s.dot); $('[data-tri]').setAttribute('aria-pressed', s.tri); $('[data-ch]').setAttribute('aria-pressed', s.chord);
-    $('[data-undo]').disabled = !undo.length; $('[data-l]').disabled = !at(); $('[data-r]').disabled = at() >= ev().length; $('[data-del]').disabled = !at(); $('[data-tie]').disabled = !at() || !ev()[at() - 1][1].length || ev()[at() - 1][0] > 15; $('[data-fix]').disabled = !at() || Math.abs(ev()[at() - 1][0] - len()) < EPS; $('[data-rep]').disabled = lastBar(ev(), at(), L()) < 0;
+    $('[data-undo]').disabled = !undo.length; $('[data-fin]').hidden = !ev().length && !o.src.r.length && !o.src.l.length; $('[data-l]').disabled = !at(); $('[data-r]').disabled = at() >= ev().length; $('[data-del]').disabled = !at(); $('[data-tie]').disabled = !at() || !ev()[at() - 1][1].length || ev()[at() - 1][0] > 15; $('[data-fix]').disabled = !at() || Math.abs(ev()[at() - 1][0] - len()) < EPS; $('[data-rep]').disabled = lastBar(ev(), at(), L()) < 0;
   };
   const put = (ms) => { keep(); ev().splice(at(), 0, [len(), ms]); s.at[s.hand]++; draw(); };
   const note = (m) => { if (m < 21 || m > 108) return; const e = ev()[at() - 1]; if (s.chord && e?.[1].length) { keep(); const i = e[1].indexOf(m); if (i < 0) e[1] = [...e[1], m].sort((a, b) => a - b); else if (e[1].length > 1) e[1] = e[1].filter((x) => x !== m); else undo.pop(); return draw(); } put([m]); };
@@ -72,7 +72,7 @@ export function edit(app, o, save, back) {
   const quit = () => { if (!store() && !warned) { warned = true; return; } off(); removeEventListener('pagehide', store); document.removeEventListener('visibilitychange', hidden); stop(); back(![...o.src.r, ...o.src.l].some((x) => x[1].length)); };
   off = input.onHeard(({ midi: m, src, down }) => { if (!app.contains($('.ed'))) return off(); if (down && (src === 'touch' || src === 'midi')) { if (src === 'midi') playNote(m, { dur: .4, vel: .5 }); note(m); } });
   addEventListener('pagehide', store); document.addEventListener('visibilitychange', hidden); if (input.mode === 'midi') input.startMidi().catch(() => {});
-  $('[data-x]').onclick = quit; $('[data-head]').onclick = () => head(o, (r) => { Object.assign(o, r); draw(); }, 'Übernehmen');
+  $('[data-x]').onclick = $('[data-fin]').onclick = quit; $('[data-head]').onclick = () => head(o, (r) => { Object.assign(o, r); draw(); }, 'Übernehmen');
   $('[data-undo]').onclick = () => { const u = undo.pop(); if (u) { [o.src, s.at] = JSON.parse(u); draw(); } };
   $$('[data-h]').forEach((b) => (b.onclick = () => { s.hand = b.dataset.h; s.chord = false; board(); draw(); }));
   $$('[data-d]').forEach((b) => (b.onclick = () => { s.d = +b.dataset.d; s.dot = s.tri = false; draw(); }));

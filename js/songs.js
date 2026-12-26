@@ -172,10 +172,12 @@ export const songById = (id) => SONGS.find((s) => s.id === id) || ETUDES.find((s
 // ——— Suchen und Filtern
 const XMAS = new Set('jingle1 weihnachtsmann jingle kinderlein stille tannenbaum wewish deckhalls joy godrest glocken alle schneefl munter leise kling froehliche'.split(' '));
 export const isXmas = (s) => XMAS.has(s.id);
-export const TAGS = [['stufe', 'Meine Stufe'], ['xmas', 'Weihnachten'], ['klassik', 'Klassik'], ['volk', 'Volks- und Kinderlieder'], ['neu', 'Von Tastatour'], ['sterne', 'Schon gespielt'], ['leer', 'Noch neu']];
+// Klingt nach Kino: Muster, Weite, Steigerung
+const FILM = new Set(['Nebelwald', 'Zwielicht', 'Umlaufbahn', 'Dies irae', 'Countdown', 'Regen am Fenster', 'Sternenfeld', 'Kathedrale', 'Brandung', 'Heldenreise', 'Lichtjahre', 'Polarlicht', 'Am Horizont']);
+export const TAGS = [['stufe', 'Meine Stufe'], ['film', 'Wie im Film'], ['xmas', 'Weihnachten'], ['klassik', 'Klassik'], ['volk', 'Volks- und Kinderlieder'], ['neu', 'Von Tastatour'], ['sterne', 'Schon gespielt'], ['leer', 'Noch neu']];
 const FOLK = { test: (by) => /lied|weise|spiritual|traditional|shanty|foster|pierpont|folk|hill|poulton|schulz|gruber|mason|silcher|ebel|enslin/i.test(by) };
 /** Gehört ein Lied zu dieser Schublade? Stufe und Sterne prüft der Bildschirm selbst */
-export const inTag = (s, t) => (t === 'xmas' ? isXmas(s) : t === 'neu' ? /^tastatour|^technik/i.test(s.by) : t === 'volk' ? !/^tastatour|^technik/i.test(s.by) && FOLK.test(s.by) : t === 'klassik' ? !/^tastatour|^technik/i.test(s.by) && !FOLK.test(s.by) : true);
+export const inTag = (s, t) => (t === 'film' ? FILM.has(s.title) : t === 'xmas' ? isXmas(s) : t === 'neu' ? /^tastatour|^technik/i.test(s.by) : t === 'volk' ? !/^tastatour|^technik/i.test(s.by) && FOLK.test(s.by) : t === 'klassik' ? !/^tastatour|^technik/i.test(s.by) && !FOLK.test(s.by) : true);
 const flat = (s) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 /** Suche in Titel und Komponist, Umlaute und Satzzeichen egal */
-export const findSongs = (q, l = SONGS) => { const w = flat(q).split(' ').filter(Boolean); return l.filter((s) => { const t = flat(`${s.title} ${s.by}`); return w.every((x) => t.includes(x)); }); };
+export const findSongs = (q, l = SONGS) => { const w = flat(q).split(' ').filter(Boolean); return l.filter((s) => { const t = flat(`${s.title} ${s.by}${FILM.has(s.title) ? ' filmmusik kino' : ''}`); return w.every((x) => t.includes(x)); }); };
