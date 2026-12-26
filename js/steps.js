@@ -1,4 +1,5 @@
 // Lektionsschritte und Trainer
+import { hue, veil } from './look.js';
 import { midi, nameOf, nameP, spell, pcOf, compile, eventsOf, chordTones, scaleTones, write, keyName } from './theory.js';
 import { snippet, drawScore, fit, COL, redraw, headWidth, xScale } from './draw.js';
 import { Keys } from './keys.js';
@@ -162,7 +163,7 @@ function rhythm(root, s) {
     const say = root.querySelector('[data-y]'), st = new Map(); let run = 0, off, best = 0;
     const draw = (pos = -9) => {
       const { ctx, w, h } = fit(cv), x0 = 84, px = (w - x0 - 14) / len;
-      if (pos > -.5 && pos < len) { ctx.fillStyle = 'rgba(134,190,140,.6)'; ctx.beginPath(); ctx.roundRect(x0 + pos * px - 9, 4, 18, h - 8, 9); ctx.fill(); }
+      if (pos > -.5 && pos < len) { ctx.fillStyle = veil(.6); ctx.beginPath(); ctx.roundRect(x0 + pos * px - 9, 4, 18, h - 8, 9); ctx.fill(); }
       drawScore(ctx, w, h, c, { hands: 'r', names: false, fingers: false, pos: 0, px, x0, plain: true, showMeter: true, state: (n) => st.get(n) });
     };
     let word = '', wordT = 0, beat = -99;
@@ -271,7 +272,7 @@ export function review(r, fix) {
       const [a, b] = pages[p], name = a === b ? `Takt ${a + 1}` : `Takt ${a + 1} und ${b + 1}`; q('h2').textContent = name; q('[data-l]').disabled = !p; q('[data-r]').disabled = p === pages.length - 1;
       redraw(q('canvas'), () => { const { ctx, w, h } = fit(q('canvas')), sp = two ? Math.min(9.5, h / 25) : Math.min(11.5, h / 14), key = r.song.key || 0, x0 = headWidth(sp, key) + sp * 2.2, st = v[a].start, end = v[b].start + v[b].len, px = (w - x0 - 8) / Math.max(end - st, c.barBeats * .7), o = { hands: r.hands, names: false, fingers: false, pos: st, px, x0, key, only: [a, b], plain: true, state: (n) => state.get(n.hand + n.t + '/' + n.midi) };
         drawScore(ctx, w, h, c, o); const X = xScale(c, o, sp); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = '800 13px ui-rounded, system-ui, sans-serif';
-        for (const e of evs) if (e.bar >= a && e.bar <= b && (!e.ok || Math.abs(e.off || 0) > .1)) { ctx.fillStyle = '#a3481a'; ctx.fillText(!e.ok ? '×' : e.off < 0 ? 'früh' : 'spät', Math.min(w - 16, X(e.t)), 13); } });
+        for (const e of evs) if (e.bar >= a && e.bar <= b && (!e.ok || Math.abs(e.off || 0) > .1)) { ctx.fillStyle = hue('#a3481a'); ctx.fillText(!e.ok ? '×' : e.off < 0 ? 'früh' : 'spät', Math.min(w - 16, X(e.t)), 13); } });
       const lab = (e) => [...new Set(e.notes.map((n) => nameP(n.p)))].join(' + '), L = evs.filter((e) => e.bar >= a && e.bar <= b && (!e.clean || Math.abs(e.off || 0) > .1)).map((e) => (e.slip !== null && nameOf(e.slip) !== lab(e) ? `Statt ${lab(e)} kam ${nameOf(e.slip)}.` : !e.ok ? `${lab(e)} hat gefehlt.` : !e.clean ? `${lab(e)} saß erst beim zweiten Versuch.` : `${lab(e)} kam etwas zu ${e.off < 0 ? 'früh' : 'spät'}.`));
       const uniq = [...new Set(L)]; q('.revl').innerHTML = uniq.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('') + (uniq.length > 4 ? `<li>Und ${uniq.length - 4} weitere.</li>` : '');
     };

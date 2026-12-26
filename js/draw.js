@@ -1,10 +1,11 @@
 // Notensatz auf Canvas: Schlüssel, Notenköpfe, Balken, Pausen, Hilfslinien
+import { hue, tint } from './look.js';
 import { stepOf, nameP, compile, symText } from './theory.js';
 // Safari vor Version 16 kennt keine abgerundeten Rechtecke
 const C2 = globalThis.CanvasRenderingContext2D?.prototype;
 if (C2 && !C2.roundRect) C2.roundRect = function (x, y, w, h, r = 0) { r = Math.max(0, Math.min([].concat(r)[0] || 0, w / 2, h / 2)); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 
-export const COL = { r: '#ad5722', l: '#2f6f9f', ink: '#24352c', ok: '#2f7d4f', miss: '#b3b5a4' };
+export const COL = tint({ r: '#ad5722', l: '#2f6f9f', ink: '#24352c', ok: '#2f7d4f', miss: '#b3b5a4' });
 
 // Band mit veränderlicher Strichstärke entlang einer weichen Kurve
 function ribbon(pts) {
@@ -73,7 +74,7 @@ export function drawScore(ctx, w, h, c, v) {
   const { sp, base } = layout(h, v.hands, v.names), hs = v.hands === 'b' ? ['r', 'l'] : [v.hands];
   const X = xScale(c, v, sp), Y = (hand, step) => base[hand] - ((step - lowest[hand]) * sp) / 2;
   const left = v.left ?? 0, key = v.key || 0;
-  ctx.lineWidth = 1; ctx.strokeStyle = '#8d968a';
+  ctx.lineWidth = 1; ctx.strokeStyle = hue('#8d968a');
   for (const q of hs) for (let i = 0; i < 5; i++) { const y = Math.round(base[q] - i * sp) + .5; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(w, y); ctx.stroke(); }
   const top = base[hs[0]] - 4 * sp, bot = base[hs[hs.length - 1]];
   // Taktstriche
@@ -128,7 +129,7 @@ export function drawScore(ctx, w, h, c, v) {
       ctx.globalAlpha = g.dim ? .25 : 1; ctx.fillStyle = ctx.strokeStyle = g.col;
       const rx = sp * .66, ry = sp * .47, open = g.dur >= 2;
       const lo = Math.min(...g.st), hi = Math.max(...g.st);
-      ctx.save(); ctx.fillStyle = '#8d968a';
+      ctx.save(); ctx.fillStyle = hue('#8d968a');
       for (let s = lowest[q] - 2; s >= lo; s -= 2) ctx.fillRect(g.x - rx * 1.7, Y(q, s) - .6, rx * 3.4, 1.2);
       for (let s = lowest[q] + 10; s <= hi; s += 2) ctx.fillRect(g.x - rx * 1.7, Y(q, s) - .6, rx * 3.4, 1.2);
       ctx.restore();
@@ -166,7 +167,7 @@ export function drawScore(ctx, w, h, c, v) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const dot = (s) => (g.up ? 1 : -1) === s && g.ns.some((n) => /[!>]/.test(n.art || ''));
       if (v.fingers !== false && g.ns.some((n) => n.finger && !n.easy)) {
-        ctx.font = `700 ${Math.max(11, sp * 1.15)}px ${FONT}`; ctx.fillStyle = '#566457';
+        ctx.font = `700 ${Math.max(11, sp * 1.15)}px ${FONT}`; ctx.fillStyle = hue('#566457');
         const fs = g.ns.map((n) => !n.easy && n.finger).filter(Boolean).reverse(), lh = sp * 1.15;
         const trip = g.beam && Math.abs(g.dur - 1 / 3) < .01 ? sp * 1.1 : 0, hi0 = Math.min(base[q] - 4 * sp, Y(q, hi) - sp, g.up && g.dur < 4 ? (g.beam ? g.beam.y - trip : Y(q, hi) - 3.3 * sp) : 1e9, dot(-1) ? Y(q, hi) - sp * 1.7 : 1e9), room = fs.length * lh + sp * .7;
         // Unter einen hohen Bogen passt der Fingersatz noch darunter
@@ -198,12 +199,12 @@ export function drawScore(ctx, w, h, c, v) {
   }
   // Wiederholungszeichen für Erklärbilder
   if (v.rep) { const x1 = X(0) - sp * 1.6, x2 = Math.min(w - 8, X(c.end) - sp * .4); ctx.fillStyle = COL.ink; for (const [x, s] of [[x1, 1], [x2, -1]]) { ctx.fillRect(s > 0 ? x - 4 : x, top, 4, bot - top); ctx.fillRect(x + s * 5 - .6, top, 1.4, bot - top); for (const k of [1.5, 2.5]) { ctx.beginPath(); ctx.arc(x + s * (5 + sp * .55), base[hs[0]] - k * sp, sp * .2, 0, 7); ctx.fill(); } } }
-  if (v.caption) { ctx.font = `700 14px ${FONT}`; ctx.fillStyle = '#566457'; ctx.textAlign = 'center'; c.notes.forEach((n, i) => ctx.fillText(v.caption[i] || '', X(n.t), h - 12)); }
+  if (v.caption) { ctx.font = `700 14px ${FONT}`; ctx.fillStyle = hue('#566457'); ctx.textAlign = 'center'; c.notes.forEach((n, i) => ctx.fillText(v.caption[i] || '', X(n.t), h - 12)); }
   // Schlüsselbereich deckt durchlaufende Noten ab
   const cw = left + headWidth(sp, key, v.showMeter);
-  ctx.fillStyle = v.paper || '#fffdf8'; ctx.fillRect(0, 0, cw, h);
-  if (!v.only && !v.still) { const gr = ctx.createLinearGradient(cw, 0, cw + 14, 0); gr.addColorStop(0, v.paper || '#fffdf8'); gr.addColorStop(1, 'rgba(255,253,248,0)'); ctx.fillStyle = gr; ctx.fillRect(cw, 0, 14, h); }
-  ctx.strokeStyle = '#8d968a'; ctx.lineWidth = 1;
+  ctx.fillStyle = v.paper || hue('#fffdf8'); ctx.fillRect(0, 0, cw, h);
+  if (!v.only && !v.still) { const gr = ctx.createLinearGradient(cw, 0, cw + 14, 0); gr.addColorStop(0, v.paper || hue('#fffdf8')); gr.addColorStop(1, (v.paper || hue('#fffdf8')) + '00'); ctx.fillStyle = gr; ctx.fillRect(cw, 0, 14, h); }
+  ctx.strokeStyle = hue('#8d968a'); ctx.lineWidth = 1;
   for (const q of hs) {
     for (let i = 0; i < 5; i++) { const y = Math.round(base[q] - i * sp) + .5; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(cw + 14, y); ctx.stroke(); }
     put(ctx, q === 'r' ? G : F, left + sp * 1.9, q === 'r' ? base[q] - sp : base[q] - 3 * sp, sp, COL.ink);
@@ -257,5 +258,5 @@ function sketch(cv, { notes, clef = 'g', names = false, caption, meter, key, pla
   const hand = clef === 'f' ? 'l' : 'r', c = compile({ [hand]: notes, meter, dyn, key, id: 's' });
   const { ctx, w, h } = fit(cv), { sp } = layout(h, hand, names);
   const x0 = headWidth(sp, key, !!meter) + sp * (c.notes.some((n) => n.acc != null) ? 3.6 : 2), px = Math.min(64, (w - x0 - 8) / Math.max(1, c.end));
-  drawScore(ctx, w, h, c, { hands: hand, names, fingers, pos: 0, px, x0: x0 + (c.notes.length === 1 && !c.rests.length ? (w - x0) * .3 : 0), ...(bars ? { only: [0, c.bars - 1] } : {}), plain, caption, rep, free: !dyn && !bars, still: true, key, showMeter: !!meter, paper: '#fffdf8' });
+  drawScore(ctx, w, h, c, { hands: hand, names, fingers, pos: 0, px, x0: x0 + (c.notes.length === 1 && !c.rests.length ? (w - x0) * .3 : 0), ...(bars ? { only: [0, c.bars - 1] } : {}), plain, caption, rep, free: !dyn && !bars, still: true, key, showMeter: !!meter, paper: hue('#fffdf8') });
 }

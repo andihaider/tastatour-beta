@@ -1,4 +1,5 @@
 // Weitere Übungsarten: Quiz ohne Ende, Akkorde greifen, Nachspielen, Blattspiel, Improvisation, Aufnahme
+import { hue } from './look.js';
 import { midi, nameOf, nameP, write, pcOf, isBlack, chordTones, chordName, symText, voicing, scaleTones, MODES, rootP, compile, transpose } from './theory.js';
 import { snippet, drawScore, fit, COL, redraw, headWidth } from './draw.js';
 import { Keys } from './keys.js';
@@ -197,7 +198,7 @@ function jagd(root, s) {
       });
     };
     const lose = () => {
-      const n = ev[i]; input.clear(); busy = false; st.set(n, '#c0561d'); rateNote(keyOf(n.midi), false, 0); answer(root, false); lives--; const l = q('.lives'); l.children[lives].classList.add('gone'); l.setAttribute('aria-label', `${lives} Leben`); mood('oh'); keys.clear(); keys.mark(n.midi, h, nameOf(n.midi)); fb.textContent = `Entwischt. Das war ein ${nameOf(n.midi)}.`; const k = i; setTimeout(() => i <= k + 1 && root.isConnected && !slip && keys.clear(), 1100);
+      const n = ev[i]; input.clear(); busy = false; st.set(n, hue('#c0561d')); rateNote(keyOf(n.midi), false, 0); answer(root, false); lives--; const l = q('.lives'); l.children[lives].classList.add('gone'); l.setAttribute('aria-label', `${lives} Leben`); mood('oh'); keys.clear(); keys.mark(n.midi, h, nameOf(n.midi)); fb.textContent = `Entwischt. Das war ein ${nameOf(n.midi)}.`; const k = i; setTimeout(() => i <= k + 1 && root.isConnected && !slip && keys.clear(), 1100);
       i++; speed = Math.max(.5, speed * .8); if (lives <= 0 || i >= N) { over = true; setTimeout(end, 1300); } else pos -= .8; // kurz Luft holen
     };
     // Handy gesperrt oder App gewechselt: anhalten, bis man wieder bereit ist

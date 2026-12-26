@@ -1,5 +1,6 @@
 // Noten selbst eintippen: für Stücke, die es nur auf Papier oder als PDF gibt
 // Eingabe je Hand: src = { r: [[Dauer, [Tasten]], …], l: […] }, leere Tasten = Pause
+import { hue, veil } from './look.js';
 import { prepare, keyName, nameP, parsePitch, spell } from './theory.js';
 import { build, r4 } from './arrange.js';
 import { drawScore, fit, redraw, headWidth, xScale } from './draw.js';
@@ -54,10 +55,10 @@ export function edit(app, o, save, back) {
   const paint = () => redraw($('.edc'), () => {
     const cv = $('.edc'), { ctx, w, h } = fit(cv), sp = Math.min(9, h / 25), x0 = headWidth(sp, o.key) + sp * 2.6, v = comp.voices[0].bars, small = Math.min(...comp.notes.map((n) => n.dur), 1), per = Math.max(1, Math.min(4, Math.floor((w - x0) / (L() * (small < .3 ? 58 : small < .6 ? 36 : 28)))));
     const t = sum(ev().slice(0, Math.max(0, at() - 1))), bar = Math.min(v.length - 1, Math.floor((at() ? t : 0) / L() + EPS)), a = Math.max(0, Math.min(v.length - per, bar - (per > 1 && bar % per === 0 && bar ? 1 : bar % per))), b = Math.min(v.length - 1, a + per - 1);
-    view = { hands: 'b', names: false, fingers: false, pos: v[a].start, px: (w - x0 - 10) / (per * L()), x0, key: o.key, only: [a, b], plain: true, sp, state: (n) => (at() && n.hand === s.hand && n.t >= t - EPS && n.t < t + ev()[at() - 1][0] - EPS ? '#2f7d4f' : null) };
-    const X = xScale(comp, view, sp); ctx.fillStyle = 'rgba(134,190,140,.38)'; const mid = h / 2, x = at() ? X(t) : x0 - sp * 1.4; ctx.beginPath(); ctx.roundRect(x - 13, s.hand === 'r' ? 6 : mid + 2, 26, mid - 8, 13); ctx.fill();
+    view = { hands: 'b', names: false, fingers: false, pos: v[a].start, px: (w - x0 - 10) / (per * L()), x0, key: o.key, only: [a, b], plain: true, sp, state: (n) => (at() && n.hand === s.hand && n.t >= t - EPS && n.t < t + ev()[at() - 1][0] - EPS ? hue('#2f7d4f') : null) };
+    const X = xScale(comp, view, sp); ctx.fillStyle = veil(.38); const mid = h / 2, x = at() ? X(t) : x0 - sp * 1.4; ctx.beginPath(); ctx.roundRect(x - 13, s.hand === 'r' ? 6 : mid + 2, 26, mid - 8, 13); ctx.fill();
     drawScore(ctx, w, h, comp, view);
-    ctx.font = '700 13px ui-rounded, system-ui, sans-serif'; ctx.fillStyle = '#566457'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(`Takt ${a + 1}`, 10, 16);
+    ctx.font = '700 13px ui-rounded, system-ui, sans-serif'; ctx.fillStyle = hue('#566457'); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(`Takt ${a + 1}`, 10, 16);
   });
   const label = () => { const e = ev()[at() - 1], n = LEN.find((x) => x[0] === s.d)[1]; return !ev().length ? `Wähl einen Notenwert und spiel den ersten Ton ${s.hand === 'r' ? 'rechts' : 'links'}.` : s.chord ? 'Akkord: Weitere Tasten kommen zum markierten Ton dazu.' : e ? `${e[1].length ? e[1].map((m) => nameP(parsePitch(spell(m, o.key)))).join(' + ') : 'Pause'}, dann ${n}${s.dot ? ' punktiert' : ''}${s.tri ? ' als Triole' : ''}` : 'Ganz am Anfang'; };
   const draw = () => {

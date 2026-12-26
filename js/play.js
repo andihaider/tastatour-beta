@@ -1,4 +1,5 @@
 // Spielansicht: Noten oben, fallende Töne in der Mitte, Tasten unten
+import { hue, veil } from './look.js';
 import { compile, eventsOf, isBlack, nameOf, nameP, chordTones, voicing } from './theory.js';
 import { drawScore, fit, xScale, headWidth, COL } from './draw.js';
 import { Keys } from './keys.js';
@@ -169,13 +170,13 @@ export class Player {
   streak(ok) { this.row = ok ? (this.row || 0) + 1 : 0; this.best = Math.max(this.best || 0, this.row); answer(this.root, ok, null, true); }
   /** Funken an der Taste und Trefferwort */
   spark(e, word) {
-    if (this.paper) return; const t = now(); (this.fx ||= []).push(...e.notes.map((n) => ({ t, m: n.midi, c: n.hand === 'r' ? '#efbd9c' : '#c3dcf0' }))); if (this.fx.length > 12) this.fx.splice(0, this.fx.length - 12);
+    if (this.paper) return; const t = now(); (this.fx ||= []).push(...e.notes.map((n) => ({ t, m: n.midi, c: n.hand === 'r' ? hue('#efbd9c') : hue('#c3dcf0') }))); if (this.fx.length > 12) this.fx.splice(0, this.fx.length - 12);
     if (word) this.word = { t, word, m: e.notes[e.notes.length - 1].midi };
   }
   drawFx(ctx, w, h) {
     const t = now(); this.fx = (this.fx || []).filter((f) => t - f.t < .45);
-    for (const f of this.fx) { const k = this.keys.geo(f.m); if (!k) continue; const p = (t - f.t) / .45, x = (k.x + k.w / 2) * w, r = 10 + p * 46; ctx.globalAlpha = 1 - p; ctx.strokeStyle = ctx.fillStyle = '#f3e3b8'; ctx.lineWidth = 5 * (1 - p) + 1; ctx.beginPath(); ctx.arc(x, h, r, Math.PI, 0); ctx.stroke(); for (let i = 0; i < 6; i++) { const a = Math.PI * (1.08 + i * .168), q = 18 + p * 74; ctx.fillStyle = i % 2 ? f.c : '#fffdf8'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * q, h + Math.sin(a) * q, 4.500 * (1 - p), 0, 7); ctx.fill(); } }
-    const W = this.word; if (W && t - W.t < .6) { const k = this.keys.geo(W.m), p = (t - W.t) / .6; if (k) { ctx.font = '850 22px ui-rounded, system-ui, sans-serif'; const hw = ctx.measureText(W.word).width / 2 + 10; ctx.globalAlpha = Math.min(1, 2 - p * 2); ctx.textAlign = 'center'; ctx.fillStyle = W.word === 'Perfekt' ? '#b9f0c4' : '#fffdf8'; ctx.fillText(W.word, Math.max(hw, Math.min(w - hw, (k.x + k.w / 2) * w)), h - 62 - p * 26); } }
+    for (const f of this.fx) { const k = this.keys.geo(f.m); if (!k) continue; const p = (t - f.t) / .45, x = (k.x + k.w / 2) * w, r = 10 + p * 46; ctx.globalAlpha = 1 - p; ctx.strokeStyle = ctx.fillStyle = hue('#f3e3b8'); ctx.lineWidth = 5 * (1 - p) + 1; ctx.beginPath(); ctx.arc(x, h, r, Math.PI, 0); ctx.stroke(); for (let i = 0; i < 6; i++) { const a = Math.PI * (1.08 + i * .168), q = 18 + p * 74; ctx.fillStyle = i % 2 ? f.c : hue('#fffdf8'); ctx.beginPath(); ctx.arc(x + Math.cos(a) * q, h + Math.sin(a) * q, 4.500 * (1 - p), 0, 7); ctx.fill(); } }
+    const W = this.word; if (W && t - W.t < .6) { const k = this.keys.geo(W.m), p = (t - W.t) / .6; if (k) { ctx.font = '850 22px ui-rounded, system-ui, sans-serif'; const hw = ctx.measureText(W.word).width / 2 + 10; ctx.globalAlpha = Math.min(1, 2 - p * 2); ctx.textAlign = 'center'; ctx.fillStyle = W.word === 'Perfekt' ? hue('#b9f0c4') : hue('#fffdf8'); ctx.fillText(W.word, Math.max(hw, Math.min(w - hw, (k.x + k.w / 2) * w)), h - 62 - p * 26); } }
     ctx.globalAlpha = 1;
   }
   frame() {
@@ -205,7 +206,7 @@ export class Player {
     if (this.paper) return this.drawPaper();
     const s = fit(this.el.score), sp = this.hands === 'b' ? Math.min(10, s.h / 24) : Math.min(12.5, s.h / 13.5);
     this.fine ??= Math.min(...this.notes.map((n) => n.dur)) < .3 ? 1.5 : 1; const px = Math.max(46, Math.min(76, sp * 5.6)) * this.fine, x0 = headWidth(sp, this.song.key) + 38;
-    s.ctx.fillStyle = 'rgba(134,190,140,.42)'; s.ctx.beginPath(); s.ctx.roundRect(x0 - 15, 4, 30, s.h - 8, 15); s.ctx.fill();
+    s.ctx.fillStyle = veil(.42); s.ctx.beginPath(); s.ctx.roundRect(x0 - 15, 4, 30, s.h - 8, 15); s.ctx.fill();
     const col = (n) => ({ ok: COL.ok, miss: COL.miss }[this.state.get(n.head || n)]);
     drawScore(s.ctx, s.w, s.h, this.c, { hands: this.hands, names: this.names, pos: this.pos, px, x0, state: col, key: this.song.key, from: this.from, to: this.to });
     // fallende Töne
@@ -223,13 +224,13 @@ export class Player {
       if (y1 < 0 || y0 > h || (this.mode === 'wait' && st)) continue;
       const x = k.x * w + 2, bw = k.w * w - 4;
       ctx.globalAlpha = st === 'miss' ? .3 : 1;
-      ctx.fillStyle = st === 'ok' ? '#86d39a' : n.hand === 'r' ? (k.black ? '#c87b45' : '#ec9f6e') : (k.black ? '#5b93bf' : '#86b8de');
+      ctx.fillStyle = st === 'ok' ? hue('#86d39a') : n.hand === 'r' ? (k.black ? hue('#c87b45') : hue('#ec9f6e')) : (k.black ? hue('#5b93bf') : hue('#86b8de'));
       // weicher Schein, dann der Ton selbst mit hellem Kopf
       const H = Math.max(8, y1 - y0 - 1), R = Math.min(10, bw / 2), near = Math.max(0, 1 - Math.max(0, h - y1) / (h * .7)), al = ctx.globalAlpha;
       ctx.globalAlpha = al * (.1 + near * .16); ctx.beginPath(); ctx.roundRect(x - 5, y0 - 5, bw + 10, H + 10, R + 5); ctx.fill(); ctx.globalAlpha = al;
       ctx.beginPath(); ctx.roundRect(x, y0, bw, H, R); ctx.fill();
-      ctx.globalAlpha = al * .38; ctx.fillStyle = '#fffdf8'; ctx.beginPath(); ctx.roundRect(x + 3, y0 + 3, Math.max(2, bw * .16), Math.max(2, H - 6), 3); ctx.fill(); ctx.globalAlpha = al;
-      if (this.names && y1 - y0 > 20) { ctx.fillStyle = '#16211b'; ctx.font = `800 ${Math.min(17, bw * (nameP(n.p).length > 1 ? .5 : .72))}px ui-rounded, system-ui, sans-serif`; ctx.fillText(nameP(n.p), x + bw / 2, Math.min(h - 7, y1 - 8)); }
+      ctx.globalAlpha = al * .38; ctx.fillStyle = hue('#fffdf8'); ctx.beginPath(); ctx.roundRect(x + 3, y0 + 3, Math.max(2, bw * .16), Math.max(2, H - 6), 3); ctx.fill(); ctx.globalAlpha = al;
+      if (this.names && y1 - y0 > 20) { ctx.fillStyle = hue('#16211b'); ctx.font = `800 ${Math.min(17, bw * (nameP(n.p).length > 1 ? .5 : .72))}px ui-rounded, system-ui, sans-serif`; ctx.fillText(nameP(n.p), x + bw / 2, Math.min(h - 7, y1 - 8)); }
       ctx.globalAlpha = 1;
     }
     this.drawFx(ctx, w, h);
@@ -241,7 +242,7 @@ export class Player {
     if (this.view === 'blind') {
       const b = bars.findIndex((x) => this.pos < x.start + x.len - .05), i = b < 0 ? this.to : b, e = this.events[this.i];
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COL.ink; ctx.font = `850 ${Math.min(96, h * .32)}px ui-rounded, system-ui, sans-serif`; ctx.fillText(String(Math.max(this.from, i) + 1), w / 2, h * .44);
-      ctx.font = '700 17px ui-rounded, system-ui, sans-serif'; ctx.fillStyle = '#566457'; ctx.fillText(`Takt ${Math.max(this.from, i) + 1} von ${this.to + 1}, auswendig`, w / 2, h * .44 + Math.min(70, h * .24)); return void e;
+      ctx.font = '700 17px ui-rounded, system-ui, sans-serif'; ctx.fillStyle = hue('#566457'); ctx.fillText(`Takt ${Math.max(this.from, i) + 1} von ${this.to + 1}, auswendig`, w / 2, h * .44 + Math.min(70, h * .24)); return void e;
     }
     if (!this.sys || this.sysW !== w || this.sysH !== h) {
       this.sysW = w; this.sysH = h;
@@ -256,7 +257,7 @@ export class Player {
     for (let r = 0; r < fits && top + r < this.sys.length; r++) {
       const sys = this.sys[top + r], st = bars[sys[0]].start, end = bars[sys[1]].start + bars[sys[1]].len, meter = top + r === 0, x0 = headWidth(this.sp, key, meter) + this.sp * 2.4, px = Math.min(this.px, (w - x0 - 6) / (end - st));
       ctx.save(); ctx.translate(0, r * this.rowH); ctx.beginPath(); ctx.rect(0, 0, w, this.rowH); ctx.clip();
-      if (top + r === cur && this.pos > st - .6) { ctx.fillStyle = 'rgba(134,190,140,.5)'; ctx.beginPath(); ctx.roundRect(xScale(this.c, { only: sys, pos: st, px, x0 }, this.sp)(Math.max(st, this.pos)) - 12, 6, 24, this.rowH - 12, 12); ctx.fill(); }
+      if (top + r === cur && this.pos > st - .6) { ctx.fillStyle = veil(.5); ctx.beginPath(); ctx.roundRect(xScale(this.c, { only: sys, pos: st, px, x0 }, this.sp)(Math.max(st, this.pos)) - 12, 6, 24, this.rowH - 12, 12); ctx.fill(); }
       drawScore(ctx, w, this.rowH, this.c, { hands, names: false, fingers: this.o.fingers !== false && !this.song.chart, pos: st, px, x0, state: col, key, showMeter: meter, only: sys, chords: this.view === 'lead' || this.song.chart ? this.c.chords : null, plain: true });
       ctx.restore();
     }

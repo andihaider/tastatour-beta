@@ -5,7 +5,7 @@ let list = readList() || { at: 'a', l: ['a'] };
 const ME = list.at, end = (id) => (id === 'a' ? '' : '.' + id), KEY = 'tastatour' + end(ME), OWN = 'tastatour-noten' + end(ME);
 const fresh = () => ({
   v: 1, name: '', ready: false,
-  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', band: 'auto', sound: 'fluegel', symbols: 'de', small: false, tune: 0 },
+  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', look: 'gruen', band: 'auto', sound: 'fluegel', symbols: 'de', small: false, tune: 0 },
   hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
   passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {},
@@ -78,7 +78,7 @@ export const store = {
   /** Alle Spieler auf diesem Gerät: [{ id, name, xp, lessons, theme, me }] */
   async players() {
     const out = [];
-    for (const id of list.l) { let d = id === ME ? data : null; if (!d) { try { d = JSON.parse(localStorage.getItem('tastatour' + end(id))); } catch { /* beschädigt */ } if (!plain(d) || !d.ready) d = idb ? await fetchCopy('stand' + end(id), 600) : null; } if (d?.ready) out.push({ id, ...count(d), theme: d.settings?.theme, me: id === ME }); }
+    for (const id of list.l) { let d = id === ME ? data : null; if (!d) { try { d = JSON.parse(localStorage.getItem('tastatour' + end(id))); } catch { /* beschädigt */ } if (!plain(d) || !d.ready) d = idb ? await fetchCopy('stand' + end(id), 600) : null; } if (d?.ready) out.push({ id, ...count(d), theme: d.settings?.theme, look: d.settings?.look, me: id === ME }); }
     return out;
   },
   get many() { return list.l.length > 1; },
