@@ -15,6 +15,7 @@ import { drawSheet } from './train.js';
 import { partsPage, planText, stepText } from './etappen.js';
 import { nextUp, sections, overview, carry } from './parts.js';
 import { editChart, moveChart } from './blatt.js';
+import { give, pieceFile, unpack } from './teilen.js';
 import { loop } from './schleife.js';
 import { head, edit } from './editor.js';
 import { shift, easiest, keyAfter } from './arrange.js';
@@ -245,7 +246,7 @@ function lieder() {
     <h2 class="lh">${again.length ? 'Weiterspielen' : 'Für dich'}</h2><ul class="songs">${hint.map((s, i) => cardOf(s, i, s.level - 1)).join('')}</ul>
     ${xmasTime() ? `<h2 class="lh two"><span>Weihnachtslieder</span><button class="link" data-xmas>Alle zeigen</button></h2><ul class="songs">${xm.map((s, i) => cardOf(s, i, s.level - 1, true)).join('')}</ul>` : ''}
     ${STAGES.map((st, i) => { const l = SONGS.filter((s) => s.level === i + 1); return l.length ? `<h2 class="lh two"><span><small>Stufe ${i + 1}</small>${st.title}</span><b>${l.reduce((a, q) => a + (store.d.songs[q.id]?.stars || 0), 0)}/${l.length * 3} ${icon('star')}</b></h2><ul class="songs">${l.map((s, q) => cardOf(s, q, i)).join('')}</ul>` : ''; }).join('')}
-    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade deine Lieblingsstücke als MIDI oder MusicXML. Sie bleiben nur auf diesem Gerät.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl,.mid,.midi,.kar,audio/midi,audio/x-midi" multiple class="vh"></label><button class="btn ghost" data-type>Noten eintippen</button><button class="btn ghost" data-chart>Aus Akkorden</button></div><div class="imp"><button class="link" data-how>Wie geht das?</button></div></div>`);
+    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade deine Lieblingsstücke als MIDI oder MusicXML. Sie bleiben nur auf diesem Gerät.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".json,.xml,.musicxml,.mxl,.mid,.midi,.kar,audio/midi,audio/x-midi" multiple class="vh"></label><button class="btn ghost" data-type>Noten eintippen</button><button class="btn ghost" data-chart>Aus Akkorden</button></div><div class="imp"><button class="link" data-how>Wie geht das?</button></div></div>`);
   $$('[data-w]').forEach((b) => (b.onclick = () => parts(songById(b.dataset.w), render)));
   const bind = () => $$('[data-s]').forEach((b) => (b.onclick = () => { const v = $('.view').scrollTop; songPage(songById(b.dataset.s), () => { render(); const w = $('.view'); if (tab === 'lieder' && w) w.scrollTop = v; }); }));
   const show = () => {
@@ -262,7 +263,7 @@ function lieder() {
   $('#mx').onchange = async (e) => {
     const fs = [...e.target.files]; let last = null, n = 0, bad = ''; e.target.value = '';
     for (const f of fs) try {
-      const o = await importScore(f); while (songById(o.id)) o.id += 'x'; store.d.own.push(o); compile(songById(o.id));
+      const o = /\.json$/i.test(f.name) ? unpack(f.size < 6e6 ? await f.text() : '', 'own-' + Date.now().toString(36)) : await importScore(f); while (songById(o.id)) o.id += 'x'; store.d.own.push(o); compile(songById(o.id));
       if (!store.saveOwn()) { store.d.own.pop(); store.saveOwn(); bad = 'Kein Platz mehr. Lösch zuerst ein anderes eigenes Stück.'; break; } last = o; n++;
     } catch (x) { bad = x.user || 'Diese Datei konnte ich nicht lesen. Es muss MusicXML oder MIDI sein.'; }
     if (bad) toast(fs.length > 1 ? `${n} von ${fs.length} geladen. ${bad}` : bad); else if (last) toast(n > 1 ? `${n} Stücke sind geladen.` : `${last.title} ist geladen.`);
@@ -316,7 +317,7 @@ function songPage(song, back = render) {
       ${o.mode === 'tempo' ? `<label for="sp">Tempo <b id="spv">${o.speed} %</b></label><input type="range" id="sp" min="40" max="120" step="5" value="${o.speed}">` : ''}
       <label>Nur eine Stelle</label><div class="bars-s"><span>Takt</span><select id="fr" aria-label="Von Takt">${barOpts(o.from)}</select><span>bis</span><select id="to" aria-label="Bis Takt">${barOpts(o.to)}</select></div><button class="link" data-loop>${o.from > 0 || o.to < c.bars - 1 ? 'Diese Stelle' : 'Das Ganze'} in Schleife üben</button>
       ${song.small ? `<label class="sw"><span>Kleine Hände<small>Engere Griffe, gleiche Melodie</small></span><input type="checkbox" id="kl" ${store.d.settings.small ? 'checked' : ''}></label>` : ''}</details>
-      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${(song.typed || song.chart) && !song.id.endsWith('~') ? `<button class="link" data-edit>${song.chart ? 'Akkorde und Begleitung ändern' : 'Noten bearbeiten'}</button>` : ''}<button class="link" data-adj>Name, Tempo, Tonart</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
+      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${(song.typed || song.chart) && !song.id.endsWith('~') ? `<button class="link" data-edit>${song.chart ? 'Akkorde und Begleitung ändern' : 'Noten bearbeiten'}</button>` : ''}<button class="link" data-adj>Name, Tempo, Tonart</button><button class="link" data-give>An ein anderes Gerät schicken</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
       <div class="foot"><button class="btn ghost sq" data-hear aria-label="Anhören">${icon('ear')}</button><button class="btn" data-go>Spielen</button></div></div>`;
     $('[data-b]').onclick = back; const pl = $('[data-plan]'); if (pl) pl.onclick = () => parts(song, () => reopen(song.id, back), back); $('.teil').ontoggle = (e) => (more.open = e.target.open);
     $$('[data-aim]').forEach((b) => (b.onclick = () => { o.aim = +b.dataset.aim; Object.assign(o, AIM[o.aim][2]); draw(); }));
@@ -324,6 +325,7 @@ function songPage(song, back = render) {
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
     const ed = $('[data-edit]'); if (ed) ed.onclick = () => { const w = store.d.own.find((q) => q.id === song.id); typeIn(structuredClone(w.chart ? { id: w.id, title: w.title, by: w.by, bpm: w.bpm, meter: w.meter, chart: w.chart } : w), back); };
+    const gi = $('[data-give]'); if (gi) gi.onclick = async () => { if (await give(pieceFile(store.d.own.find((q) => q.id === song.id.replace('~', ''))))) toast('Öffne die Datei dort unter Lieder mit „Noten laden“.'); };
     const ad = $('[data-adj]'); if (ad) ad.onclick = () => adjust(song, (n) => songPage(n, back));
     const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } const id = song.id.replace('~', ''); store.d.own = store.d.own.filter((q) => q.id !== id); delete store.d.songs[id]; delete store.d.songs[id + '~']; delete store.d.parts[id]; delete store.d.parts[id + '~']; if (store.d.goal?.replace('~', '') === id) store.d.goal = null; store.saveOwn(); store.save(); back(); };
     $$('[data-fas]').forEach((b) => (b.onclick = () => { const id = song.id.replace('~', '') + b.dataset.fas; if (id !== song.id) songPage(songById(id), back); })); const wi = $('[data-wish]'); if (wi) wi.onclick = () => { store.d.goal = song.id; store.save(); toast('Das ist jetzt dein Wunschlied. Unter Training siehst du den Weg dorthin.'); draw(); };
@@ -509,8 +511,7 @@ async function concert(el) {
 const needBackup = () => { const d = store.d, n = Object.values(d.days).filter((s) => s >= 60).length; return n >= 7 && (!d.saved || d.saved < dayKey(daysAgo(30))); };
 async function backup() {
   const file = new File([store.export()], `tastatour-${store.many && store.d.name ? store.d.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-') + '-' : ''}${dayKey()}.json`, { type: 'application/json' }), ok = () => { store.d.saved = dayKey(); store.save(); toast('Gesichert. Heb die Datei gut auf.'); return true; };
-  try { if ((isIOS || isAndroid) && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return ok(); } } catch (e) { if (e.name === 'AbortError') return false; }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return ok();
+  return (await give(file)) ? ok() : false;
 }
 
 const INPUTS = [['mic', 'Mikrofon', 'Für jedes Klavier und Keyboard'], ['midi', 'MIDI-Kabel oder Bluetooth', 'Am genauesten, nur Android und Computer'], ['touch', 'Bildschirm', 'Ohne Keyboard ausprobieren']];
