@@ -121,6 +121,7 @@ Moll|Klingt meist dunkler. Die Terz ist drei Halbtöne groß.
 Mordent|Kurze Verzierung: Hauptton, Ton darunter, Hauptton.
 Oktave|Abstand von acht Tönen, also von C zum nächsten C.
 Oktavzeichen|8va über den Noten heißt: Spiel sie eine Oktave höher.
+Ostinato|Ein kurzes Muster, das sich ständig wiederholt. Unter „Filmmusik bauen“ im Training kannst du selbst eins erfinden.
 Pause|Zeichen für Stille. Auch sie hat eine genaue Länge.
 Pedal|Das rechte Pedal lässt Töne weiterklingen.
 Pentatonik|Tonleiter mit nur fünf Tönen. Auf den schwarzen Tasten liegt eine fertig da.
