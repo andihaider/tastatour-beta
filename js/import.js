@@ -1,4 +1,5 @@
-// Eigene Noten: MusicXML (.xml, .musicxml) und gepackt (.mxl) einlesen
+// Eigene Noten einlesen: MusicXML (.xml, .musicxml), gepackt (.mxl) und MIDI (.mid)
+import { parseMidi } from './midi.js';
 const fail = (user) => Object.assign(new Error(user), { user });
 const kids = (el, n) => [...el.children].filter((c) => c.tagName === n), one = (el, n) => kids(el, n)[0], txt = (el, n) => one(el, n)?.textContent.trim();
 
@@ -17,7 +18,10 @@ async function unzip(buf) {
 }
 export async function importScore(file) {
   if (file.size > 12e6) throw fail('Die Datei ist zu groß.');
-  const buf = await file.arrayBuffer(), h = new Uint8Array(buf, 0, 2), xml = h[0] === 80 && h[1] === 75 ? await unzip(buf) : new TextDecoder(h[0] === 0xfe ? 'utf-16be' : h[0] === 0xff ? 'utf-16le' : 'utf-8').decode(buf);
+  const buf = await file.arrayBuffer(); if (buf.byteLength < 4) throw fail('Die Datei ist leer.');
+  const h = new Uint8Array(buf, 0, 4); if (['MThd', 'RIFF'].includes(String.fromCharCode(...h))) return parseMidi(buf, file.name);
+  if (String.fromCharCode(...h) === '%PDF') throw fail('Ein PDF ist nur ein Bild der Noten. Ich brauche MusicXML oder MIDI.');
+  const xml = h[0] === 80 && h[1] === 75 ? await unzip(buf) : new TextDecoder(h[0] === 0xfe ? 'utf-16be' : h[0] === 0xff ? 'utf-16le' : 'utf-8').decode(buf);
   return parseScore(new DOMParser().parseFromString(xml, 'application/xml'), file.name);
 }
 /** Wiederholungen und Klammern (1., 2.) ausschreiben */

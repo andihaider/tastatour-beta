@@ -4,6 +4,9 @@ import { SONGS2 } from './songs2.js';
 import { SONGS3 } from './songs3.js';
 import { SONGS4 } from './songs4.js';
 import { SONGS5 } from './songs5.js';
+import { SONGS6 } from './songs6.js';
+import { compile } from './theory.js';
+import { lite, gauge } from './arrange.js';
 import { store } from './store.js';
 const twice = (s) => `${s} | ${s}`;
 
@@ -139,7 +142,7 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen
 const SHAPE = { 'c3+e3+g3': 'C', 'b2+d3+g3': 'G', 'c3+e3+a3': 'Am', 'c3+f3+a3': 'F' };
@@ -148,13 +151,19 @@ for (const id of ['pop', 'grace']) { const s = SONGS.find((x) => x.id === id); s
 const BAND = {freunde: 'C | C | C G | C', treppe: 'C | C | C G | C | C | G | C G | C', mary: 'C | C | G | C | C | C | G | C', ode1: 'C | G | C | C G | C | G | C | G C', haenschen: 'C | G | C | C | C | G | C G | C | G | G | C | C | C | G | C G | C', jingle1: 'C | C | C | C | F | C | G | G | C | C | C | C | F | C | G | C', summ: 'C | G C | C G | C G | C | G C', entchen: 'C | C | F | C | F | C | G | C | G | C', saints1: '- | C | C | C | C | C | C | G | C | C | C | F | F | C | C G | C', weihnachtsmann: 'C | F C | F C | G C | C F | C G | C F | C G | C | F C | F C | G C', schaukel: 'C | G | C | C | C | G | G | C', odepunkt: 'C | G | C | C G | C | G | C | G C', huepfburg: 'C | G | G | C | C | G | G | C', elise1: '- | - | Am | E | Am | - | Am | E | Am'};
 for (const [id, b] of Object.entries(BAND)) SONGS.find((x) => x.id === id).band = b;
 export const own = () => (store.d.own || []).map(ownSong);
+/** Leichte Fassung eines eigenen Stücks: gleiche Kennung mit „~“ am Ende, eigene Sterne */
+const light = (id) => { const o = (store.d.own || []).find((x) => x.id + '~' === id); return o && ownSong(cacheLite.get(id) || cacheLite.set(id, lite(o)).get(id)); };
+const cacheLite = new Map();
+/** Geschätzte Stufe eines eigenen Stücks, 17 heißt: schwerer als der Lernpfad */
+export const hardness = (s) => (s.hard ??= gauge(compile(s)));
+export const hardText = (s) => (hardness(s) > 16 ? 'Schwerer als Stufe 16' : `Etwa Stufe ${hardness(s)}`);
 const cacheOwn = new Map();
 function ownSong(o) { if (!cacheOwn.has(o.id)) cacheOwn.set(o.id, { ...o, r: o.hands.includes('r') ? '-' : undefined, l: o.hands.includes('l') ? '-' : undefined, own: true, data: () => inflate(o) }); return cacheOwn.get(o.id); }
 function inflate(o) {
   const notes = o.notes.map(([t, dur, m, letter, acc, oct, hand, finger, bar, tie]) => ({ t, dur, midi: m, p: { midi: m, letter, acc, oct }, hand, finger, bar, tie: !!tie })), bars = o.bars.map(([start, len]) => ({ start, len }));
   return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars[bars.length - 1].start + bars[bars.length - 1].len, voices: [{ bars, notes, rests: [] }] };
 }
-export const songById = (id) => SONGS.find((s) => s.id === id) || ETUDES.find((s) => s.id === id) || own().find((s) => s.id === id);
+export const songById = (id) => SONGS.find((s) => s.id === id) || ETUDES.find((s) => s.id === id) || own().find((s) => s.id === id) || light(id);
 
 // ——— Suchen und Filtern
 const XMAS = new Set('jingle1 weihnachtsmann jingle kinderlein stille tannenbaum wewish deckhalls joy godrest glocken alle schneefl munter leise kling froehliche'.split(' '));

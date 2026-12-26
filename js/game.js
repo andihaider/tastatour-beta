@@ -3,7 +3,7 @@ import { store, dayKey, daysAgo, minutesOn } from './store.js';
 import { LESSONS } from './course.js';
 import { scaleSong, arpSong, chromSong, hanon, rhythmStep, pick } from './gen.js';
 import { tonicOf } from './theory.js';
-import { songById } from './songs.js';
+import { songById, hardness } from './songs.js';
 
 // ——— Leitern: jede Fähigkeit hat 16 Stufen, die Aufgaben entstehen jedes Mal neu
 const C5 = 'c4 d4 e4 f4 g4'.split(' '), OCT = 'c4 d4 e4 f4 g4 a4 b4 c5'.split(' ');
@@ -112,8 +112,10 @@ export function questsDone() {
   const l = out.map((q) => [15, q.t]); if (out.length && store.d.quest.done.length === 3) l.push([30, 'Alle drei Tagesaufgaben']); return l;
 }
 /** Weg zum Wunschlied: Lektionen bis zum Ziel */
-export const GOALS = [['jingle', 'Jingle Bells mit Bass'], ['geburtstag', 'Happy Birthday'], ['elise', 'Für Elise'], ['blaumontag', 'Einen eigenen Blues'], ['korobeiniki', 'Korobeiniki'], ['entertainer', 'The Entertainer'], ['turca', 'Mozart: Alla turca'], ['mondschein', 'Die Mondschein\u00adsonate']];
+export const GOALS = [['jingle', 'Jingle Bells mit Bass'], ['geburtstag', 'Happy Birthday'], ['elise', 'Für Elise'], ['blaumontag', 'Einen eigenen Blues'], ['korobeiniki', 'Korobeiniki'], ['entertainer', 'The Entertainer'], ['turca', 'Mozart: Alla turca'], ['lichtjahre', 'Lichtjahre, wie im Kino'], ['mondschein', 'Die Mondschein\u00adsonate']];
 export function goalWay() {
+  const w = store.d.goal?.startsWith('own-') && songById(store.d.goal);
+  if (w) { const to = Math.min(16, hardness(w)); return { title: w.title, id: w.id, left: LESSONS.filter((x) => x.stage < to && x.stage >= store.d.passed && !store.d.lessons[x.id]).length }; }
   const g = GOALS.find((x) => x[0] === store.d.goal); if (!g) return null; const l = LESSONS.find((x) => x.steps.some((s) => s.song === g[0])); if (!l) return null;
   return { title: g[1], id: g[0], left: LESSONS.filter((x) => x.index <= l.index && x.stage >= store.d.passed && !store.d.lessons[x.id]).length };
 }

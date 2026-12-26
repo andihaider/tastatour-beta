@@ -4,7 +4,7 @@ import { SKILLS, skillById, skillOf, rateSkill, lessonDone, award, xpBar, rank, 
 import { takes, dropTake, dropTakes } from './concert.js';
 import { importScore } from './import.js';
 import { STAGES, LESSONS } from './course.js';
-import { SONGS, ETUDES, songById, own, TAGS, inTag, isXmas, findSongs } from './songs.js';
+import { SONGS, ETUDES, songById, own, TAGS, inTag, isXmas, findSongs, hardText } from './songs.js';
 import { runStep, practise, spotStep, shuffle } from './steps.js';
 import { input } from './input.js';
 import { audio, playNote, now, stopAll, chime, warm, setSound, clap } from './audio.js';
@@ -221,7 +221,7 @@ function coverArt(s) {
 }
 const lf = { q: '', tag: null }, xmasTime = () => { const d = new Date(), m = d.getMonth(), t = d.getDate(); return (m === 10 && t > 24) || m === 11 || (m === 0 && t < 7); };
 function lieder() {
-  const cardOf = (s, i, k, lv) => { const x = store.d.songs[s.id]; return `<li><button data-s="${s.id}" class="c${k % 4}">${coverArt(s)}<span class="t">${esc(s.title)}<small>${esc(s.by)}</small>${lv && s.level ? `<small>Stufe ${s.level}</small>` : ''}</span>${stars(x?.stars || 0)}</button></li>`; };
+  const cardOf = (s, i, k, lv) => { const x = store.d.songs[s.id]; return `<li><button data-s="${s.id}" class="c${k % 4}">${coverArt(s)}<span class="t">${esc(s.title)}<small>${esc(s.by)}</small>${s.own ? `<small>${hardText(s)}</small>` : lv && s.level ? `<small>Stufe ${s.level}</small>` : ''}</span>${stars(x?.stars || 0)}</button></li>`; };
   const got = SONGS.reduce((a, s) => a + (store.d.songs[s.id]?.stars || 0), 0), mine = own(), at = stageNow() - 1;
   const again = SONGS.filter((s) => { const x = store.d.songs[s.id]; return x && x.stars < 3; }).sort((a, b) => (store.d.songs[b.id].day || '').localeCompare(store.d.songs[a.id].day || '')).slice(0, 4), hint = [...again, ...SONGS.filter((s) => s.level === at + 1 && !store.d.songs[s.id])].slice(0, again.length > 2 ? 4 : 2);
   // Zur Stufe passende zuerst: die schwersten, die schon gehen, dann die nächsten darüber
@@ -232,7 +232,7 @@ function lieder() {
     <h2 class="lh">${again.length ? 'Weiterspielen' : 'Für dich'}</h2><ul class="songs">${hint.map((s, i) => cardOf(s, i, s.level - 1)).join('')}</ul>
     ${xmasTime() ? `<h2 class="lh two"><span>Weihnachtslieder</span><button class="link" data-xmas>Alle zeigen</button></h2><ul class="songs">${xm.map((s, i) => cardOf(s, i, s.level - 1, true)).join('')}</ul>` : ''}
     ${STAGES.map((st, i) => { const l = SONGS.filter((s) => s.level === i + 1); return l.length ? `<h2 class="lh two"><span><small>Stufe ${i + 1}</small>${st.title}</span><b>${l.reduce((a, q) => a + (store.d.songs[q.id]?.stars || 0), 0)}/${l.length * 3} ${icon('star')}</b></h2><ul class="songs">${l.map((s, q) => cardOf(s, q, i)).join('')}</ul>` : ''; }).join('')}
-    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade Stücke aus dem Internet oder aus einem Notenprogramm.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl" class="vh"></label><button class="link" data-how>Wie geht das?</button></div></div>`);
+    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade deine Lieblingsstücke als MIDI oder MusicXML. Sie bleiben nur auf diesem Gerät.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl,.mid,.midi,.kar,audio/midi,audio/x-midi" multiple class="vh"></label><button class="link" data-how>Wie geht das?</button></div></div>`);
   const bind = () => $$('[data-s]').forEach((b) => (b.onclick = () => { const v = $('.view').scrollTop; songPage(songById(b.dataset.s), () => { render(); const w = $('.view'); if (tab === 'lieder' && w) w.scrollTop = v; }); }));
   const show = () => {
     const on = !!lf.q.trim() || !!lf.tag, l = findSongs(lf.q, [...SONGS, ...mine]).filter((s) => { const x = store.d.songs[s.id]; return !lf.tag || (lf.tag === 'stufe' ? s.level === at + 1 : lf.tag === 'sterne' ? !!x : lf.tag === 'leer' ? !x : inTag(s, lf.tag) && !s.own); });
@@ -242,8 +242,16 @@ function lieder() {
   $('#sq').oninput = (e) => { lf.q = e.target.value; show(); }; $('#sq').onkeydown = (e) => e.key === 'Enter' && e.target.blur();
   $$('[data-tag]').forEach((b) => (b.onclick = () => { lf.tag = lf.tag === b.dataset.tag ? null : b.dataset.tag; show(); }));
   const xa = $('[data-xmas]'); if (xa) xa.onclick = () => { lf.tag = 'xmas'; show(); $('.view').scrollTop = 0; $('[data-tag=xmas]').scrollIntoView({ block: 'nearest', inline: 'center' }); }; show();
-  $('[data-how]').onclick = () => sheet('<h2>Eigene Noten laden</h2><p class="cap">Tastatour liest MusicXML, das Austauschformat für Noten. Die Dateien enden auf .musicxml, .xml oder .mxl.</p><ol class="tasks"><li>Such dein Stück als MusicXML, zum Beispiel in einer Sammlung mit gemeinfreien Noten</li><li>Oder öffne es im kostenlosen Programm MuseScore und wähl „Exportieren“, dann MusicXML</li><li>Speicher die Datei auf dem Handy und tipp hier auf „Noten laden“</li></ol><p class="cap">PDF und Fotos gehen nicht. Die Noten bleiben auf deinem Gerät.</p>');
-  $('#mx').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const o = await importScore(f); store.d.own.push(o); if (!store.saveOwn()) { store.d.own.pop(); store.saveOwn(); return toast('Kein Platz mehr. Lösch zuerst ein anderes eigenes Stück.'); } toast(`${o.title} ist geladen.`); songPage(songById(o.id)); } catch (x) { toast(x.user || 'Diese Datei konnte ich nicht lesen. Es muss MusicXML sein.'); } };
+  $('[data-how]').onclick = () => sheet('<h2>Eigene Noten laden</h2><p class="cap">Tastatour liest zwei Formate: MusicXML (.musicxml, .xml, .mxl) und MIDI (.mid). MusicXML wird am genauesten.</p><ol class="tasks"><li>Kauf oder such dein Stück und achte auf eines dieser Formate</li><li>Hast du es in MuseScore, wähl dort „Exportieren“, dann MusicXML</li><li>Speicher die Datei auf dem Handy und tipp hier auf „Noten laden“</li><li>Ist es noch zu schwer, wähl beim Stück die leichte Fassung</li></ol><p class="cap">PDF und Fotos gehen nicht. Die Noten bleiben auf deinem Gerät und werden nirgends hochgeladen.</p>');
+  $('#mx').onchange = async (e) => {
+    const fs = [...e.target.files]; let last = null, n = 0, bad = ''; e.target.value = '';
+    for (const f of fs) try {
+      const o = await importScore(f); while (songById(o.id)) o.id += 'x'; store.d.own.push(o); compile(songById(o.id));
+      if (!store.saveOwn()) { store.d.own.pop(); store.saveOwn(); bad = 'Kein Platz mehr. Lösch zuerst ein anderes eigenes Stück.'; break; } last = o; n++;
+    } catch (x) { bad = x.user || 'Diese Datei konnte ich nicht lesen. Es muss MusicXML oder MIDI sein.'; }
+    if (bad) toast(fs.length > 1 ? `${n} von ${fs.length} geladen. ${bad}` : bad); else if (last) toast(n > 1 ? `${n} Stücke sind geladen.` : `${last.title} ist geladen.`);
+    if (last) (fs.length > 1 ? render : () => songPage(songById(last.id)))();
+  };
 }
 const tiny = new Map();
 /** Fassung für kleine Hände: gleiche Noten, engere Griffe */
@@ -257,8 +265,9 @@ function songPage(song, back = render) {
   const barOpts = (sel) => Array.from({ length: c.bars }, (_, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}</option>`).join('');
   const draw = () => {
     app.innerHTML = `<div class="screen song c${((song.level || 1) - 1) % 4}"><header class="top"><button class="ic" data-b aria-label="Zurück">${icon('back')}</button></header>
-      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}</p>${stars(x?.stars || 0)}${song.note ? `<p class="note">${esc(song.note)}</p>` : ''}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
+      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}</p>${stars(x?.stars || 0)}${song.note ? `<p class="note">${esc(song.note)}</p>` : ''}${song.own ? `<p class="note">${hardText(song)}${song.rough ? '. Frei eingespielt, darum ist der Rhythmus nur ungefähr' : ''}</p>` : ''}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
       <div class="opts-s">
+      ${song.own ? `<label>Fassung</label><div class="seg" role="group"><button data-fas="" aria-pressed="${!song.id.endsWith('~')}">Original</button><button data-fas="~" aria-pressed="${song.id.endsWith('~')}">Leicht</button></div>` : ''}
       ${two ? `<label>Hände</label>${seg('hands', [['r', 'Rechts'], ['l', 'Links'], ['b', 'Beide']])}` : ''}
       <div class="aims">${AIM.map(([t, s], i) => `<button data-aim="${i}" aria-pressed="${o.aim === i}" class="${(x?.stars || 0) > i ? 'got' : ''}">${stars(i + 1, 0, i + 1)}<span><strong>${t}</strong>${s}</span>${(x?.stars || 0) > i ? icon('check') : ''}</button>`).join('')}</div>
       <details class="teil" ${more.open ? 'open' : ''}><summary>Genauer einstellen</summary>
@@ -266,15 +275,16 @@ function songPage(song, back = render) {
       ${o.mode === 'tempo' ? `<label for="sp">Tempo <b id="spv">${o.speed} %</b></label><input type="range" id="sp" min="40" max="120" step="5" value="${o.speed}">` : ''}
       <label>Nur eine Stelle</label><div class="bars-s"><span>Takt</span><select id="fr" aria-label="Von Takt">${barOpts(o.from)}</select><span>bis</span><select id="to" aria-label="Bis Takt">${barOpts(o.to)}</select></div>
       ${song.small ? `<label class="sw"><span>Kleine Hände<small>Engere Griffe, gleiche Melodie</small></span><input type="checkbox" id="kl" ${store.d.settings.small ? 'checked' : ''}></label>` : ''}</details>
-      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
+      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
       <div class="foot"><button class="btn ghost sq" data-hear aria-label="Anhören">${icon('ear')}</button><button class="btn" data-go>Spielen</button></div></div>`;
     $('[data-b]').onclick = back; $('.teil').ontoggle = (e) => (more.open = e.target.open);
     $$('[data-aim]').forEach((b) => (b.onclick = () => { o.aim = +b.dataset.aim; Object.assign(o, AIM[o.aim][2]); draw(); }));
     redraw($('.peek'), () => { const { ctx, w, h } = fit($('.peek')); drawSheet(ctx, w, h, { ...song, r: song.r, l: song.l }, { ...c, bars: Math.min(c.bars, 3, (song.pickup ? 1 : 0) + Math.max(1, Math.floor((w - 100) / (c.barBeats * (Math.min(...c.notes.map((n) => n.dur)) < .45 ? 56 : 30))))) }); });
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
-    const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } store.d.own = store.d.own.filter((q) => q.id !== song.id); delete store.d.songs[song.id]; store.saveOwn(); store.save(); back(); };
-    $$('.song .seg button').forEach((b) => (b.onclick = () => { o[b.dataset.k] = b.dataset.v; draw(); }));
+    const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } const id = song.id.replace('~', ''); store.d.own = store.d.own.filter((q) => q.id !== id); delete store.d.songs[id]; delete store.d.songs[id + '~']; if (store.d.goal?.replace('~', '') === id) store.d.goal = null; store.saveOwn(); store.save(); back(); };
+    $$('[data-fas]').forEach((b) => (b.onclick = () => { const id = song.id.replace('~', '') + b.dataset.fas; if (id !== song.id) songPage(songById(id), back); })); const wi = $('[data-wish]'); if (wi) wi.onclick = () => { store.d.goal = song.id; store.save(); toast('Das ist jetzt dein Wunschlied. Unter Training siehst du den Weg dorthin.'); draw(); };
+    $$('.song .seg button[data-k]').forEach((b) => (b.onclick = () => { o[b.dataset.k] = b.dataset.v; draw(); }));
     const sp = $('#sp'); if (sp) sp.oninput = () => { o.speed = +sp.value; $('#spv').textContent = `${o.speed} %`; };
     $('#fr').onchange = (e) => { o.from = +e.target.value; if (o.to < o.from) { o.to = o.from; draw(); } };
     $('#to').onchange = (e) => { o.to = +e.target.value; if (o.to < o.from) { o.from = o.to; draw(); } };
@@ -301,7 +311,7 @@ function ueben() {
   const et = ETUDES.map((e) => `<li><button data-e="${e.id}"><span class="t">${e.title}<small>${e.by}</small></span><b class="bpm">${d.etudes[e.id] ? d.etudes[e.id] + ' Schläge' : 'neu'}</b></button></li>`).join('');
   shell(`${stats()}<section class="plan"><div class="ph">${toni(todo ? 'froh' : 'jubel')}<div><h2>${todo ? 'Dein Training heute' : 'Training geschafft'}</h2><p>${todo ? `${did} von ${p.items.length} erledigt` : neu.length ? `Heute neu: ${neu.slice(-3).map(esc).join(', ')}` : 'Morgen gibt es ein neues.'}</p></div></div><ol>${p.items.map((i, k) => `<li class="${i.done ? 'done' : i === todo ? 'cur' : ''}"><button data-b="${k}"><i>${i.done ? icon('check') : k + 1}</i><span>${blockName(i)}<small>${i.done ? 'Erledigt' : blockSub(i)}</small></span></button></li>`).join('')}</ol><button class="btn" data-go>${todo ? (did ? 'Weiter trainieren' : 'Training starten') : nx ? 'Noch eine Lektion' : 'Noch eine Runde'}</button>${todo ? '<button class="link" data-quick>Nur drei Minuten Zeit?</button>' : ''}</section>
     <section class="box daily"><h2>Tagesaufgaben</h2><ul>${quests().map((q) => `<li class="${q.done ? 'done' : ''}"><i>${icon(q.done ? 'check' : 'target')}</i><span>${q.t}<b class="xp"><i style="width:${(q.v / q.n) * 100}%"></i></b></span><em>${q.done ? 'geschafft' : q.n > 1 ? `${q.v}/${q.n}` : '+15'}</em></li>`).join('')}</ul></section>
-    <section class="box wish"><button data-goal>${icon('gem')}<span>${way ? (way.left ? `<strong>Noch ${plural(way.left, 'Lektion', 'Lektionen')} bis ${way.title}</strong>Dein Wunschlied` : `<strong>${way.title}: du bist so weit</strong>Tipp hier und such dir ein neues Ziel`) : '<strong>Was willst du mal spielen?</strong>Such dir ein Wunschlied aus'}</span>${icon('next')}</button></section>
+    <section class="box wish"><button data-goal>${icon('gem')}<span>${way ? (way.left ? `<strong>Noch ${plural(way.left, 'Lektion', 'Lektionen')} bis ${esc(way.title)}</strong>Dein Wunschlied` : `<strong>${esc(way.title)}: du bist so weit</strong>Tipp hier und such dir ein neues Ziel`) : '<strong>Was willst du mal spielen?</strong>Such dir ein Wunschlied aus'}</span>${icon('next')}</button></section>
     <h2 class="lh">Fähigkeiten</h2><p class="lp">Zweimal ab 85 %, und du steigst auf.</p>
     <ul class="skills">${SKILLS.map((k) => { const s = skillOf(k.id), ok = lessonDone(k.need) || d.settings.unlock, nl = LESSONS.find((l) => l.id === k.need); return `<li class="${ok ? '' : 'shut'}"><button data-k="${k.id}" ${ok ? '' : 'data-shut'}><b class="no">${ok ? s.lv : icon('lock')}</b><span class="t">${k.title}<small>${ok ? k.name(s.lv) : `Ab Stufe ${nl.stage + 1}: ${nl.title}`}</small></span>${ok ? ladder(k) : ''}</button></li>`; }).join('')}</ul>
     <h2 class="lh">Freies Üben</h2><div class="tr"><button data-x="jagd" class="wide hunt-b"><strong>Notenjagd</strong><span>${hb ? `Dein Rekord: ${hb} Noten` : 'Fang die Noten, bevor sie entwischen'}</span><canvas></canvas></button><button data-x="read"><strong>Noten lesen</strong><span>Fragt öfter, was noch wackelt</span></button>
@@ -309,7 +319,7 @@ function ueben() {
     <h2 class="lh">Tempo steigern</h2><p class="lp">Wenn ein Tempo sauber klappt, geht es etwas schneller weiter. Gezählt wird in Schlägen pro Minute.</p><ul class="list">${et}</ul>`); bindStats();
   snippet($('.hunt-b canvas'), { notes: 'e4 g4 d4 f4 c5', plain: true }); snippet($('.wide:not(.hunt-b) canvas'), { notes: 'c4+e4+g4:2 c4+f4+a4:2', plain: true });
   $$('[data-b]').forEach((b) => (b.onclick = () => startBlock(p.items[+b.dataset.b]))); const qk = $('[data-quick]'); if (qk) qk.onclick = quick;
-  $('[data-goal]').onclick = () => sheet(`<h2>Dein Wunschlied</h2><p class="cap">Du siehst dann immer, wie weit es noch ist.</p><div class="chips">${GOALS.map(([id, t]) => `<button data-i="${id}" aria-pressed="${d.goal === id}">${t}<small>Stufe ${LESSONS.find((l) => l.steps.some((q) => q.song === id)).stage + 1}</small></button>`).join('')}</div>`, (q, close) => $$('[data-i]', q).forEach((b) => (b.onclick = () => { d.goal = b.dataset.i; store.save(); close(); render(); })));
+  $('[data-goal]').onclick = () => sheet(`<h2>Dein Wunschlied</h2><p class="cap">Du siehst dann immer, wie weit es noch ist.</p><div class="chips">${GOALS.map(([id, t]) => `<button data-i="${id}" aria-pressed="${d.goal === id}">${t}<small>Stufe ${LESSONS.find((l) => l.steps.some((q) => q.song === id)).stage + 1}</small></button>`).join('')}${own().map((s) => `<button data-i="${s.id}" aria-pressed="${d.goal === s.id}">${esc(s.title)}<small>${hardText(s)}</small></button>`).join('')}</div><p class="cap">Dein Lied fehlt? Lade es unter Lieder bei „Eigene Noten“.</p>`, (q, close) => $$('[data-i]', q).forEach((b) => (b.onclick = () => { d.goal = b.dataset.i; store.save(); close(); render(); })));
   $('[data-go]').onclick = () => { if (todo) return startBlock(todo); if (nx) return lesson(nx); skillRun('blatt'); };
   $$('[data-k]').forEach((b) => (b.onclick = () => (b.dataset.shut !== undefined ? toast('Das kommt im Lernpfad noch dran. Dort lernst du, wie es geht.') : skillRun(b.dataset.k))));
   $$('[data-x]').forEach((b) => (b.onclick = () => ({ jagd: hunt, read: choose, find: choose, free, look, metronome, lexicon, rec: () => drillRun({ t: 'record', text: 'Spiel etwas, das du gerade übst. Danach hörst du es wie ein Publikum.', ask: ['Das Tempo blieb gleich', 'Die Melodie war gut zu hören', 'Ich habe bei Fehlern weitergespielt'] }) }[b.dataset.x](b.dataset.x))));
