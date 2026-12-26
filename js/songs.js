@@ -6,6 +6,7 @@ import { SONGS4 } from './songs4.js';
 import { SONGS5 } from './songs5.js';
 import { SONGS6 } from './songs6.js';
 import { SONGS7 } from './songs7.js';
+import { SONGS8 } from './songs8.js';
 import { compile } from './theory.js';
 import { lite, gauge } from './arrange.js';
 import { store } from './store.js';
@@ -143,7 +144,7 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6, ...SONGS7);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6, ...SONGS7, ...SONGS8);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen
 const SHAPE = { 'c3+e3+g3': 'C', 'b2+d3+g3': 'G', 'c3+e3+a3': 'Am', 'c3+f3+a3': 'F' };
@@ -151,7 +152,7 @@ for (const id of ['pop', 'grace']) { const s = SONGS.find((x) => x.id === id); s
 // Begleitband: einfache Akkorde unter einstimmigen Liedern
 const BAND = {freunde: 'C | C | C G | C', treppe: 'C | C | C G | C | C | G | C G | C', mary: 'C | C | G | C | C | C | G | C', ode1: 'C | G | C | C G | C | G | C | G C', haenschen: 'C | G | C | C | C | G | C G | C | G | G | C | C | C | G | C G | C', jingle1: 'C | C | C | C | F | C | G | G | C | C | C | C | F | C | G | C', summ: 'C | G C | C G | C G | C | G C', entchen: 'C | C | F | C | F | C | G | C | G | C', saints1: '- | C | C | C | C | C | C | G | C | C | C | F | F | C | C G | C', weihnachtsmann: 'C | F C | F C | G C | C F | C G | C F | C G | C | F C | F C | G C', schaukel: 'C | G | C | C | C | G | G | C', odepunkt: 'C | G | C | C G | C | G | C | G C', huepfburg: 'C | G | G | C | C | G | G | C', elise1: '- | - | Am | E | Am | - | Am | E | Am'};
 for (const [id, b] of Object.entries(BAND)) SONGS.find((x) => x.id === id).band = b;
-export const own = () => (store.d.own || []).map(ownSong);
+export const own = () => (store.d.own || []).filter((o) => o?.bars?.length && o.notes?.length).map(ownSong);
 /** Leichte Fassung eines eigenen Stücks: gleiche Kennung mit „~“ am Ende, eigene Sterne */
 const light = (id) => { const o = (store.d.own || []).find((x) => x.id + '~' === id); return o && ownSong(cacheLite.get(id) || cacheLite.set(id, lite(o)).get(id)); };
 const cacheLite = new Map();
@@ -164,7 +165,7 @@ export const forget = (id) => { cacheOwn.delete(id); cacheOwn.delete(id + '~'); 
 function ownSong(o) { if (!cacheOwn.has(o.id)) cacheOwn.set(o.id, { ...o, r: o.hands.includes('r') ? '-' : undefined, l: o.hands.includes('l') ? '-' : undefined, own: true, data: () => inflate(o) }); return cacheOwn.get(o.id); }
 function inflate(o) {
   const notes = o.notes.map(([t, dur, m, letter, acc, oct, hand, finger, bar, tie]) => ({ t, dur, midi: m, p: { midi: m, letter, acc, oct }, hand, finger, bar, tie: !!tie })), bars = o.bars.map(([start, len]) => ({ start, len }));
-  return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars[bars.length - 1].start + bars[bars.length - 1].len, voices: [{ bars, notes, rests: [] }] };
+  return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars[bars.length - 1].start + bars[bars.length - 1].len, voices: [{ bars, notes, rests: [] }], ...(o.chords ? { chords: o.chords.map(([t, n]) => ({ t, n })) } : {}) };
 }
 export const songById = (id) => SONGS.find((s) => s.id === id) || ETUDES.find((s) => s.id === id) || own().find((s) => s.id === id) || light(id);
 

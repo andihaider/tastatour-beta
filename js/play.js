@@ -237,7 +237,7 @@ export class Player {
   /** Notenblatt: mehrere Zeilen untereinander, weiterblättern Zeile für Zeile */
   drawPaper() {
     const { ctx, w, h } = fit(this.el.score), bars = this.c.voices[0].bars, key = this.song.key || 0;
-    const hands = this.view === 'lead' ? 'r' : this.hands, two = hands === 'b';
+    const hands = this.view === 'lead' ? (this.song.chart ? 'l' : 'r') : this.hands, two = hands === 'b';
     if (this.view === 'blind') {
       const b = bars.findIndex((x) => this.pos < x.start + x.len - .05), i = b < 0 ? this.to : b, e = this.events[this.i];
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COL.ink; ctx.font = `850 ${Math.min(96, h * .32)}px ui-rounded, system-ui, sans-serif`; ctx.fillText(String(Math.max(this.from, i) + 1), w / 2, h * .44);
@@ -257,7 +257,7 @@ export class Player {
       const sys = this.sys[top + r], st = bars[sys[0]].start, end = bars[sys[1]].start + bars[sys[1]].len, meter = top + r === 0, x0 = headWidth(this.sp, key, meter) + this.sp * 2.4, px = Math.min(this.px, (w - x0 - 6) / (end - st));
       ctx.save(); ctx.translate(0, r * this.rowH); ctx.beginPath(); ctx.rect(0, 0, w, this.rowH); ctx.clip();
       if (top + r === cur && this.pos > st - .6) { ctx.fillStyle = 'rgba(134,190,140,.5)'; ctx.beginPath(); ctx.roundRect(xScale(this.c, { only: sys, pos: st, px, x0 }, this.sp)(Math.max(st, this.pos)) - 12, 6, 24, this.rowH - 12, 12); ctx.fill(); }
-      drawScore(ctx, w, this.rowH, this.c, { hands, names: false, fingers: this.o.fingers !== false, pos: st, px, x0, state: col, key, showMeter: meter, only: sys, chords: this.view === 'lead' ? this.c.chords : null, plain: true });
+      drawScore(ctx, w, this.rowH, this.c, { hands, names: false, fingers: this.o.fingers !== false && !this.song.chart, pos: st, px, x0, state: col, key, showMeter: meter, only: sys, chords: this.view === 'lead' || this.song.chart ? this.c.chords : null, plain: true });
       ctx.restore();
     }
   }

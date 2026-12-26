@@ -14,6 +14,7 @@ import { midi, nameOf, nameP, spell, compile, write, chordTones, chordName, symT
 import { drawSheet } from './train.js';
 import { partsPage, planText, stepText } from './etappen.js';
 import { nextUp, sections, overview, carry } from './parts.js';
+import { editChart, moveChart } from './blatt.js';
 import { loop } from './schleife.js';
 import { head, edit } from './editor.js';
 import { shift, easiest, keyAfter } from './arrange.js';
@@ -244,7 +245,7 @@ function lieder() {
     <h2 class="lh">${again.length ? 'Weiterspielen' : 'Für dich'}</h2><ul class="songs">${hint.map((s, i) => cardOf(s, i, s.level - 1)).join('')}</ul>
     ${xmasTime() ? `<h2 class="lh two"><span>Weihnachtslieder</span><button class="link" data-xmas>Alle zeigen</button></h2><ul class="songs">${xm.map((s, i) => cardOf(s, i, s.level - 1, true)).join('')}</ul>` : ''}
     ${STAGES.map((st, i) => { const l = SONGS.filter((s) => s.level === i + 1); return l.length ? `<h2 class="lh two"><span><small>Stufe ${i + 1}</small>${st.title}</span><b>${l.reduce((a, q) => a + (store.d.songs[q.id]?.stars || 0), 0)}/${l.length * 3} ${icon('star')}</b></h2><ul class="songs">${l.map((s, q) => cardOf(s, q, i)).join('')}</ul>` : ''; }).join('')}
-    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade deine Lieblingsstücke als MIDI oder MusicXML. Sie bleiben nur auf diesem Gerät.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl,.mid,.midi,.kar,audio/midi,audio/x-midi" multiple class="vh"></label><button class="btn ghost" data-type>Noten eintippen</button></div><div class="imp"><button class="link" data-how>Wie geht das?</button></div></div>`);
+    <h2 class="lh">Eigene Noten</h2>${mine.length ? `<ul class="songs">${mine.map((s, i) => cardOf(s, i, i)).join('')}</ul>` : '<p class="lp">Lade deine Lieblingsstücke als MIDI oder MusicXML. Sie bleiben nur auf diesem Gerät.</p>'}<div class="imp"><label class="btn ghost">Noten laden<input type="file" id="mx" accept=".xml,.musicxml,.mxl,.mid,.midi,.kar,audio/midi,audio/x-midi" multiple class="vh"></label><button class="btn ghost" data-type>Noten eintippen</button><button class="btn ghost" data-chart>Aus Akkorden</button></div><div class="imp"><button class="link" data-how>Wie geht das?</button></div></div>`);
   $$('[data-w]').forEach((b) => (b.onclick = () => parts(songById(b.dataset.w), render)));
   const bind = () => $$('[data-s]').forEach((b) => (b.onclick = () => { const v = $('.view').scrollTop; songPage(songById(b.dataset.s), () => { render(); const w = $('.view'); if (tab === 'lieder' && w) w.scrollTop = v; }); }));
   const show = () => {
@@ -256,7 +257,8 @@ function lieder() {
   $$('[data-tag]').forEach((b) => (b.onclick = () => { lf.tag = lf.tag === b.dataset.tag ? null : b.dataset.tag; show(); }));
   const xa = $('[data-xmas]'); if (xa) xa.onclick = () => { lf.tag = 'xmas'; show(); $('.view').scrollTop = 0; $('[data-tag=xmas]').scrollIntoView({ block: 'nearest', inline: 'center' }); }; show();
   $('[data-type]').onclick = () => head({}, (r) => typeIn({ ...r, id: 'own-' + Date.now().toString(36), by: 'Von dir eingetippt', src: { r: [], l: [] } }, render));
-  $('[data-how]').onclick = () => sheet('<h2>Eigene Noten laden</h2><p class="cap">Ich lese zwei Formate: MusicXML (.musicxml, .xml, .mxl) und MIDI (.mid). MusicXML wird am genauesten.</p><ol class="tasks"><li>Kauf oder such dein Stück und achte auf eines dieser Formate</li><li>Hast du es in MuseScore, wähl dort „Exportieren“, dann MusicXML</li><li>Speicher die Datei auf dem Handy und tipp hier auf „Noten laden“</li><li>Ist es noch zu schwer, wähl beim Stück die leichte Fassung</li></ol><p class="cap">PDF und Fotos kann ich nicht lesen. Solche Noten gibst du mit „Noten eintippen“ selbst ein. Alles bleibt auf deinem Gerät und wird nirgends hochgeladen.</p>');
+  $('[data-chart]').onclick = () => typeIn({ id: 'own-' + Date.now().toString(36), title: 'Meine Akkorde', bpm: 76, meter: [4, 4], chart: { bars: [], style: 'ruhig', times: 1 } }, render);
+  $('[data-how]').onclick = () => sheet('<h2>Eigene Noten laden</h2><p class="cap">Ich lese zwei Formate: MusicXML (.musicxml, .xml, .mxl) und MIDI (.mid). MusicXML wird am genauesten.</p><ol class="tasks"><li>Kauf oder such dein Stück und achte auf eines dieser Formate</li><li>Hast du es in MuseScore, wähl dort „Exportieren“, dann MusicXML</li><li>Speicher die Datei auf dem Handy und tipp hier auf „Noten laden“</li><li>Ist es noch zu schwer, wähl beim Stück die leichte Fassung</li></ol><p class="cap">PDF und Fotos kann ich nicht lesen. Solche Noten gibst du mit „Noten eintippen“ selbst ein. Hast du nur Text und Akkorde, nimm „Aus Akkorden“. Alles bleibt auf deinem Gerät und wird nirgends hochgeladen.</p>');
   $('#mx').onchange = async (e) => {
     const fs = [...e.target.files]; let last = null, n = 0, bad = ''; e.target.value = '';
     for (const f of fs) try {
@@ -271,12 +273,14 @@ function lieder() {
 function keepOwn(o) { const l = store.d.own, i = l.findIndex((x) => x.id === o.id), old = l[i]; if (i < 0) l.push(o); else l[i] = o; forget(o.id); covers.delete(o.id); covers.delete(o.id + '~'); if (store.saveOwn()) return true; if (i < 0) l.pop(); else l[i] = old; forget(o.id); store.saveOwn(); toast('Kein Platz mehr. Lösch zuerst ein anderes eigenes Stück.'); return false; }
 /** Schreibansicht öffnen. Beim Verlassen ist alles gespeichert */
 function typeIn(o, back) {
-  leave(); busy = true; input.lastActive = now(); const n = store.d.own.length, ids = [o.id, o.id + '~'], was = ids.map((id) => songById(id)).map((s) => s && compile(s));
-  edit(app, o, keepOwn, () => {
+  leave(); busy = true; input.lastActive = now(); const n = store.d.own.length, old = store.d.own.find((x) => x.id === o.id), had = Object.keys(store.d.parts[o.id]?.s || {}).length, ids = [o.id, o.id + '~'], was = ids.map((id) => songById(id)).map((s) => s && compile(s));
+  (o.chart ? editChart : edit)(app, o, keepOwn, (empty) => {
+    // Alles gelöscht: Ein bestehendes Stück bleibt, wie es vorher war, ein neues verschwindet
+    if (empty && old) { keepOwn(old); toast('Das Blatt war leer. Dein Stück bleibt, wie es war.'); } else if (empty) { store.d.own = store.d.own.filter((x) => x.id !== o.id); forget(o.id); store.saveOwn(); }
     busy = false; const s = songById(o.id); if (!s) return back();
     // Übestand und gemerkte Stellen nur dort behalten, wo sich nichts geändert hat
     ids.forEach((id, k) => { if (was[k]) carry(id, was[k], compile(songById(id))); }); store.d.spots = store.d.spots.filter((x) => !ids.includes(x.id) || x.b < compile(s).bars); store.save();
-    if (store.d.own.length > n) toast(`${s.title} ist gespeichert.`); songPage(s, back);
+    if (had > Object.keys(store.d.parts[o.id]?.s || {}).length) toast('Geänderte Abschnitte übst du im Übeplan neu.'); else if (store.d.own.length > n) toast(`${s.title} ist gespeichert.`); songPage(s, back);
   });
 }
 /** Name, Tempo und Tonart eines eigenen Stücks */
@@ -286,7 +290,7 @@ function adjust(song, done) {
     <label class="f">Tonart</label><div class="stepper"><button data-n="-1" aria-label="Einen Halbton tiefer">−</button><span></span><button data-n="1" aria-label="Einen Halbton höher">+</button></div>${best ? '<button class="link" data-best>Leichteste Tonart nehmen</button>' : ''}<button class="btn wide" data-ok>Übernehmen</button>`, (d, close) => {
     const q = (s) => d.querySelector(s), say = () => { q('.stepper span').innerHTML = `<strong>${n ? `${Math.abs(n)} ${Math.abs(n) > 1 ? 'Halbtöne' : 'Halbton'} ${n > 0 ? 'höher' : 'tiefer'}` : 'Wie im Original'}</strong>${sign(keyAfter(o.key, n))}`; q('[data-n="-1"]').disabled = n < -6 || lo + n <= 21; q('[data-n="1"]').disabled = n > 6 || hi + n >= 108; }; say();
     d.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { n += +b.dataset.n; say(); })); if (q('[data-best]')) q('[data-best]').onclick = () => { n = best; say(); }; q('#ap').oninput = () => (q('#ab').textContent = q('#ap').value);
-    q('[data-ok]').onclick = () => { const x = { ...(n ? shift(o, n) : o), title: q('#at').value.trim() || o.title, bpm: +q('#ap').value }; close(); if (keepOwn(x)) done(songById(song.id)); };
+    q('[data-ok]').onclick = () => { const x = { ...(n ? (o.chart ? moveChart : shift)(o, n) : o), title: q('#at').value.trim() || o.title, bpm: +q('#ap').value }; close(); if (keepOwn(x)) done(songById(song.id)); };
   });
 }
 const tiny = new Map();
@@ -312,14 +316,14 @@ function songPage(song, back = render) {
       ${o.mode === 'tempo' ? `<label for="sp">Tempo <b id="spv">${o.speed} %</b></label><input type="range" id="sp" min="40" max="120" step="5" value="${o.speed}">` : ''}
       <label>Nur eine Stelle</label><div class="bars-s"><span>Takt</span><select id="fr" aria-label="Von Takt">${barOpts(o.from)}</select><span>bis</span><select id="to" aria-label="Bis Takt">${barOpts(o.to)}</select></div><button class="link" data-loop>${o.from > 0 || o.to < c.bars - 1 ? 'Diese Stelle' : 'Das Ganze'} in Schleife üben</button>
       ${song.small ? `<label class="sw"><span>Kleine Hände<small>Engere Griffe, gleiche Melodie</small></span><input type="checkbox" id="kl" ${store.d.settings.small ? 'checked' : ''}></label>` : ''}</details>
-      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${song.typed && !song.id.endsWith('~') ? '<button class="link" data-edit>Noten bearbeiten</button>' : ''}<button class="link" data-adj>Name, Tempo, Tonart</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
+      ${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${(song.typed || song.chart) && !song.id.endsWith('~') ? `<button class="link" data-edit>${song.chart ? 'Akkorde und Begleitung ändern' : 'Noten bearbeiten'}</button>` : ''}<button class="link" data-adj>Name, Tempo, Tonart</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
       <div class="foot"><button class="btn ghost sq" data-hear aria-label="Anhören">${icon('ear')}</button><button class="btn" data-go>Spielen</button></div></div>`;
     $('[data-b]').onclick = back; const pl = $('[data-plan]'); if (pl) pl.onclick = () => parts(song, () => reopen(song.id, back), back); $('.teil').ontoggle = (e) => (more.open = e.target.open);
     $$('[data-aim]').forEach((b) => (b.onclick = () => { o.aim = +b.dataset.aim; Object.assign(o, AIM[o.aim][2]); draw(); }));
     redraw($('.peek'), () => { const { ctx, w, h } = fit($('.peek')); drawSheet(ctx, w, h, { ...song, r: song.r, l: song.l }, { ...c, bars: Math.min(c.bars, 3, (song.pickup ? 1 : 0) + Math.max(1, Math.floor((w - 100) / (c.barBeats * (Math.min(...c.notes.map((n) => n.dur)) < .45 ? 56 : 30))))) }); });
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
-    const ed = $('[data-edit]'); if (ed) ed.onclick = () => { const w = store.d.own.find((q) => q.id === song.id); typeIn({ ...w, src: structuredClone(w.src) }, back); };
+    const ed = $('[data-edit]'); if (ed) ed.onclick = () => { const w = store.d.own.find((q) => q.id === song.id); typeIn(structuredClone(w.chart ? { id: w.id, title: w.title, by: w.by, bpm: w.bpm, meter: w.meter, chart: w.chart } : w), back); };
     const ad = $('[data-adj]'); if (ad) ad.onclick = () => adjust(song, (n) => songPage(n, back));
     const del = $('[data-del]'); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen? Noch mal tippen.'; return; } const id = song.id.replace('~', ''); store.d.own = store.d.own.filter((q) => q.id !== id); delete store.d.songs[id]; delete store.d.songs[id + '~']; delete store.d.parts[id]; delete store.d.parts[id + '~']; if (store.d.goal?.replace('~', '') === id) store.d.goal = null; store.saveOwn(); store.save(); back(); };
     $$('[data-fas]').forEach((b) => (b.onclick = () => { const id = song.id.replace('~', '') + b.dataset.fas; if (id !== song.id) songPage(songById(id), back); })); const wi = $('[data-wish]'); if (wi) wi.onclick = () => { store.d.goal = song.id; store.save(); toast('Das ist jetzt dein Wunschlied. Unter Training siehst du den Weg dorthin.'); draw(); };

@@ -1,7 +1,7 @@
 // Siebte Sammlung: große Stücke im Filmstil, alle eigens für Tastatour geschrieben
 const e = (a, d = .5, f = '') => a.split(' ').map((x, i) => `${x}:${d}${f ? `'${f[i]}` : ''}`).join(' ');
 const twice = (a, d = .25, f = '') => `${e(a, d, f)} ${e(a, d, f)}`;
-const tri = (a) => { const [r, q, o, t] = a.split(' '); return `${e([r, q, o].join(' '), '1/3', '521')} ${e([t, o, q].join(' '), '1/3', '212')}`; }; // Grundton, Quinte, Oktave, Terz und zurück
+const tri = (a) => { const [r, q, o, t] = a.split(' '); return `${e([r, q, o].join(' '), '1/3', '521')} ${e([t, o, q].join(' '), '1/3', +t.at(-1) < +o.at(-1) || t < o && t.at(-1) === o.at(-1) && 'cdefgab'.indexOf(t[0]) < 'cdefgab'.indexOf(o[0]) ? '312' : '212')}`; }; // Grundton, Quinte, Oktave, Terz und zurück
 const two = (a) => `${tri(a)} ${tri(a)}`, drop = (n) => `${n}2+${n}3`; // Oktave im Bass
 const sing = (...l) => l.map((b) => { const [m, x, y] = b.split(' '); return e(`${m} ${x} ${y} ${x}`, .25); }).join(' '); // Melodie oben, zwei Füllstimmen darunter
 const FL = '52131312';

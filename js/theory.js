@@ -96,7 +96,7 @@ export function compile(song) {
 /** Eigenes Stück im Speicherformat zum Zeichnen aufbereiten, ohne es zu merken */
 export function prepare(o) {
   const bars = o.bars.map(([start, len]) => ({ start, len })), notes = o.notes.map(([t, dur, m, letter, acc, oct, hand, finger, bar, tie]) => ({ t, dur, midi: m, p: { midi: m, letter, acc, oct }, hand, finger, bar, tie: !!tie })); ties(notes); accidentals(notes, o.key || 0);
-  return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars.at(-1).start + bars.at(-1).len, voices: [{ bars, notes, rests: [] }] };
+  return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars.at(-1).start + bars.at(-1).len, voices: [{ bars, notes, rests: [] }], ...(o.chords ? { chords: o.chords.map(([t, n]) => ({ t, n })) } : {}) };
 }
 const LOUD = { pp: .34, p: .45, mp: .58, mf: .7, f: .86, ff: 1 };
 /** Lautstärke je Takt: "p | - | < | f". < und > führen zum nächsten Zeichen */
@@ -152,7 +152,9 @@ export function above(root, steps, semis) {
   const target = parsePitch(write(root)).midi + semis, acc = target - (12 * (oct + 1) + STEP[letter]);
   return { letter, acc, oct, midi: target };
 }
+/** Der Basston hinter dem Schrägstrich ("C/E") gehört nicht zum Akkord selbst */
 export function parseChord(s) {
+  s = s.split('/')[0];
   const m = /^([A-Ga-g])(#|b)?(.*)$/.exec(s); if (!m || !QUAL[m[3]]) throw new Error('Unbekannter Akkord: ' + s);
   return { root: { letter: m[1].toLowerCase(), acc: m[2] === '#' ? 1 : m[2] ? -1 : 0, oct: 4 }, q: m[3] };
 }
@@ -169,7 +171,7 @@ export function voicing(s, lo = 48) {
 }
 /** intl: true zeigt Akkordsymbole englisch (B statt H, B♭ statt B) */
 export const symbolStyle = { intl: false };
-export const symText = (s) => { const { root, q } = parseChord(s), L = root.letter === 'b' && !symbolStyle.intl ? (root.acc < 0 ? 'B' : 'H') : root.letter.toUpperCase() + (root.acc > 0 ? '♯' : root.acc < 0 ? '♭' : ''); return L + ({ dim: '°', dim7: '°7', aug: '+', m7b5: 'ø', maj7: 'maj7' }[q] ?? q); };
+export const symText = (s) => { const { root, q } = parseChord(s), L = root.letter === 'b' && !symbolStyle.intl ? (root.acc < 0 ? 'B' : 'H') : root.letter.toUpperCase() + (root.acc > 0 ? '♯' : root.acc < 0 ? '♭' : ''); return L + ({ dim: '°', dim7: '°7', aug: '+', m7b5: 'ø', maj7: 'maj7' }[q] ?? q) + (s.includes('/') ? '/' + symText(s.split('/')[1]) : ''); };
 /** "a-Moll", "Es-Dur" */
 export const chordName = (s) => { const { root, q } = parseChord(s), n = nameP(root); return q === 'm' ? `${n.toLowerCase()}-Moll` : q === '' ? `${n}-Dur` : `${n} ${QUAL[q].n}`; };
 

@@ -15,7 +15,7 @@ const METERS = ['4/4', '3/4', '2/4', '6/8', '3/8', '2/2'], sum = (l) => grid(l.r
 export function assemble(o) {
   const L = (o.meter[0] * 4) / o.meter[1], N = Math.max(1, Math.ceil((Math.max(sum(o.src.r), sum(o.src.l)) - EPS) / L)), bars = Array.from({ length: N }, (_, i) => [r4(i * L), L]), list = [];
   for (const h of 'rl') { let t = 0; for (const [d, ms] of o.src[h]) { for (const m of ms) list.push({ t: r4(t), d: grid(d), m, h, f: 0 }); t = grid(t + grid(d)); } }
-  return build(list, bars, { id: o.id, title: o.title, by: o.by, bpm: o.bpm, key: o.key, meter: o.meter, level: 99, typed: true, src: o.src });
+  return build(list, bars, { id: o.id, title: o.title, by: o.by, bpm: o.bpm, key: o.key, meter: o.meter, level: 99, typed: true, src: structuredClone(o.src) });
 }
 /** Den letzten vollen Takt vor der Stelle finden: Index, ab dem er beginnt, sonst -1 */
 export function lastBar(ev, at, L) { const end = sum(ev.slice(0, at)); if (Math.abs(end / L - Math.round(end / L)) > EPS || end < L - EPS) return -1; let i = at, s = 0; while (i > 0 && s < L - EPS) s += ev[--i][0]; return Math.abs(s - L) < EPS ? i : -1; }
@@ -41,7 +41,7 @@ export function edit(app, o, save, back) {
   app.className = 'full'; app.innerHTML = `<div class="screen ed"><header class="top"><button class="ic" data-x aria-label="Speichern und schließen">${icon('back')}</button><button class="tt" data-head></button><button class="ic" data-undo aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 010 11h-3"/></svg></button><button class="ic" data-play aria-label="Anhören">${icon('ear')}</button></header>
     <canvas class="edc" aria-label="Notenblatt. Tipp auf eine Note, um dorthin zu springen"></canvas><p class="edi" aria-live="polite"></p>
     <div class="edt"><div class="seg" role="group" aria-label="Hand"><button data-h="r">Rechts</button><button data-h="l">Links</button></div>
-      <div class="lens" role="group" aria-label="Notenwert">${LEN.map(([d, t]) => `<button data-d="${d}" aria-label="${t}">${sign(d)}</button>`).join('')}<button data-dot aria-label="Punktiert"><b>·</b></button><button data-tri aria-label="Triole"><b>3</b></button></div>
+      <div class="lens" role="group" aria-label="Notenwert">${LEN.map(([d, t]) => `<button data-d="${d}" aria-label="${t}">${sign(d)}</button>`).join('')}<button data-dot aria-label="Punktiert"><b>·</b></button><button data-tri aria-label="Triole"><b>3</b></button><button data-tie aria-label="Haltebogen: markierten Ton um den gewählten Notenwert verlängern"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 12c4 8 14 8 18 0-4 5-14 5-18 0z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button></div>
       <div class="acts"><button data-l aria-label="Zurück">${icon('back')}</button><button data-r aria-label="Vor">${icon('next')}</button><button data-rest>Pause</button><button data-ch>Akkord</button><button data-fix aria-label="Gewählten Notenwert auf die markierte Note anwenden">Länge</button><button data-rep aria-label="Letzten Takt wiederholen">Takt ×2</button><button data-del aria-label="Löschen">${icon('trash')}</button></div></div>
     <div class="edk"><button data-o="-1" aria-label="Tiefere Tasten">${icon('back')}</button><div class="keysbox"></div><button data-o="1" aria-label="Höhere Tasten">${icon('next')}</button></div></div>`;
   const $ = (q) => app.querySelector(q), $$ = (q) => [...app.querySelectorAll(q)], ev = () => o.src[s.hand], at = () => s.at[s.hand], len = () => grid(s.d * (s.dot ? 1.5 : 1) * (s.tri ? 2 / 3 : 1));
@@ -63,13 +63,13 @@ export function edit(app, o, save, back) {
   const draw = () => {
     make(); paint(); if (undo.length) { clearTimeout(timer); timer = setTimeout(() => app.contains($('.ed')) && store(), 1500); } $('.edi').textContent = label(); $('.tt').innerHTML = `<strong>${esc(o.title)}</strong><small>${o.meter.join('/')}, ${keyName(o.key, false)} oder ${keyName(o.key, true)}</small>`;
     $$('[data-h]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.h === s.hand)); $$('[data-d]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.d === s.d)); $('[data-dot]').setAttribute('aria-pressed', s.dot); $('[data-tri]').setAttribute('aria-pressed', s.tri); $('[data-ch]').setAttribute('aria-pressed', s.chord);
-    $('[data-undo]').disabled = !undo.length; $('[data-l]').disabled = !at(); $('[data-r]').disabled = at() >= ev().length; $('[data-del]').disabled = !at(); $('[data-fix]').disabled = !at() || Math.abs(ev()[at() - 1][0] - len()) < EPS; $('[data-rep]').disabled = lastBar(ev(), at(), L()) < 0;
+    $('[data-undo]').disabled = !undo.length; $('[data-l]').disabled = !at(); $('[data-r]').disabled = at() >= ev().length; $('[data-del]').disabled = !at(); $('[data-tie]').disabled = !at() || !ev()[at() - 1][1].length || ev()[at() - 1][0] > 15; $('[data-fix]').disabled = !at() || Math.abs(ev()[at() - 1][0] - len()) < EPS; $('[data-rep]').disabled = lastBar(ev(), at(), L()) < 0;
   };
   const put = (ms) => { keep(); ev().splice(at(), 0, [len(), ms]); s.at[s.hand]++; draw(); };
   const note = (m) => { if (m < 21 || m > 108) return; const e = ev()[at() - 1]; if (s.chord && e?.[1].length) { keep(); const i = e[1].indexOf(m); if (i < 0) e[1] = [...e[1], m].sort((a, b) => a - b); else if (e[1].length > 1) e[1] = e[1].filter((x) => x !== m); else undo.pop(); return draw(); } put([m]); };
   const hear = () => { const e = ev()[at() - 1]; e?.[1].forEach((m) => playNote(m, { dur: .5, vel: .55 })); };
   const stop = () => { clearTimeout(playing); playing = 0; stopAll(); $('[data-play]')?.setAttribute('aria-pressed', false); };
-  const quit = () => { if (!store() && !warned) { warned = true; return; } off(); removeEventListener('pagehide', store); document.removeEventListener('visibilitychange', hidden); stop(); back(); };
+  const quit = () => { if (!store() && !warned) { warned = true; return; } off(); removeEventListener('pagehide', store); document.removeEventListener('visibilitychange', hidden); stop(); back(![...o.src.r, ...o.src.l].some((x) => x[1].length)); };
   off = input.onHeard(({ midi: m, src, down }) => { if (!app.contains($('.ed'))) return off(); if (down && (src === 'touch' || src === 'midi')) { if (src === 'midi') playNote(m, { dur: .4, vel: .5 }); note(m); } });
   addEventListener('pagehide', store); document.addEventListener('visibilitychange', hidden); if (input.mode === 'midi') input.startMidi().catch(() => {});
   $('[data-x]').onclick = quit; $('[data-head]').onclick = () => head(o, (r) => { Object.assign(o, r); draw(); }, 'Übernehmen');
@@ -80,6 +80,7 @@ export function edit(app, o, save, back) {
   $('[data-ch]').onclick = () => { if (!s.chord && !ev()[at() - 1]?.[1].length) return toast('Spiel zuerst einen Ton, dann kommen die anderen dazu.'); s.chord = !s.chord; draw(); };
   $('[data-rest]').onclick = () => put([]); $('[data-l]').onclick = () => { s.at[s.hand]--; s.chord = false; hear(); draw(); }; $('[data-r]').onclick = () => { s.at[s.hand]++; s.chord = false; hear(); draw(); };
   $('[data-fix]').onclick = () => { keep(); ev()[at() - 1][0] = len(); draw(); };
+  $('[data-tie]').onclick = () => { keep(); const e = ev()[at() - 1]; e[0] = grid(e[0] + len()); hear(); draw(); };
   $('[data-del]').onclick = () => { keep(); ev().splice(at() - 1, 1); s.at[s.hand]--; s.chord = false; draw(); };
   $('[data-rep]').onclick = () => { const i = lastBar(ev(), at(), L()); if (i < 0) return; keep(); const c = ev().slice(i, at()).map(([d, m]) => [d, [...m]]); ev().splice(at(), 0, ...c); s.at[s.hand] += c.length; draw(); };
   $$('[data-o]').forEach((b) => (b.onclick = () => { s.base[s.hand] = Math.max(21, Math.min(88, s.base[s.hand] + 12 * b.dataset.o)); board(); }));
