@@ -1,4 +1,5 @@
 // Drumherum: Installieren, Metronom, Musiklexikon, Wochenrückblick
+import { GROOVES, playBar } from './band.js';
 import { store, dayKey, daysAgo } from './store.js';
 import { sheet, esc, icon, wake } from './ui.js';
 import { audio, click, now } from './audio.js';
@@ -35,21 +36,23 @@ export async function installApp() {
 
 // ——— Metronom
 export function metronome() {
-  const s = (store.d.metro ||= { bpm: 80, beats: 4 }); let timer = 0, next = 0, n = 0; const taps = [];
+  const s = (store.d.metro ||= { bpm: 80, beats: 4 }); let timer = 0, next = 0, n = 0, bar = 0; const taps = [];
   const NAME = (b) => (b < 60 ? 'Largo, sehr breit' : b < 76 ? 'Adagio, ruhig' : b < 108 ? 'Andante, gehend' : b < 120 ? 'Moderato, mäßig' : b < 168 ? 'Allegro, schnell' : 'Presto, sehr schnell');
   sheet(`<h2>Metronom</h2><div class="metro"><div class="mdots" aria-hidden="true"></div><output><b></b><span></span></output>
     <div class="bpm"><button class="btn ghost sq" data-d="-1" aria-label="Langsamer">−</button><input type="range" min="40" max="208" aria-label="Schläge pro Minute"><button class="btn ghost sq" data-d="1" aria-label="Schneller">+</button></div>
     <div class="seg" role="group" aria-label="Schläge pro Takt">${[2, 3, 4, 5, 6].map((x) => `<button data-b="${x}">${x}</button>`).join('')}</div></div>
+    <label class="f">Klang<select id="mg"><option value="">Klick</option>${Object.entries(GROOVES).filter(([k]) => k !== 'reggae').map(([k, g]) => `<option value="${k}" ${s.g === k ? 'selected' : ''}>Schlagzeug: ${g.n}</option>`).join('')}</select></label>
     <div class="row"><button class="btn ghost" data-tap>Mittippen</button><button class="btn" data-run>Start</button></div>`, (d) => {
     const q = (x) => d.querySelector(x), all = (x) => [...d.querySelectorAll(x)];
     const draw = () => { q('output b').textContent = s.bpm; q('output span').textContent = NAME(s.bpm); q('input').value = s.bpm; all('[data-b]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.b === s.beats)); if (q('.mdots').children.length !== s.beats) q('.mdots').innerHTML = '<i></i>'.repeat(s.beats); };
     const set = (b) => { s.bpm = Math.max(40, Math.min(208, Math.round(b))); store.save(); draw(); };
     const stop = () => { if (timer) wake(false); clearInterval(timer); timer = 0; if (q('[data-run]')) q('[data-run]').textContent = 'Start'; all('.mdots i').forEach((x) => x.classList.remove('on')); };
-    const beat = () => { if (document.hidden) return stop(); if (next < now() - .3) next = now() + .1; while (next < now() + .12) { const k = n++ % s.beats, at = next; click(at, k === 0); setTimeout(() => timer && all('.mdots i').forEach((x, i) => x.classList.toggle('on', i === k)), Math.max(0, (at - now()) * 1000)); next += 60 / s.bpm; } };
+    const beat = () => { if (document.hidden) return stop(); if (next < now() - .3) next = now() + .1; while (next < now() + .12) { const k = n++ % s.beats, at = next; if (!GROOVES[s.g]) click(at, k === 0); else if (k === 0) { const u = 60 / s.bpm; playBar(s.g, ['C'], 'C', (b) => at + b * u, { drums: true }, bar++, false); } setTimeout(() => timer && all('.mdots i').forEach((x, i) => x.classList.toggle('on', i === k)), Math.max(0, (at - now()) * 1000)); next += 60 / s.bpm; } };
     all('[data-d]').forEach((b) => (b.onclick = () => set(s.bpm + +b.dataset.d))); q('input').oninput = (e) => set(+e.target.value);
-    all('[data-b]').forEach((b) => (b.onclick = () => { s.beats = +b.dataset.b; n = 0; store.save(); draw(); }));
+    all('[data-b]').forEach((b) => (b.onclick = () => { s.beats = +b.dataset.b; if (GROOVES[s.g] && GROOVES[s.g].beats !== s.beats) { s.g = ''; q('#mg').value = ''; } n = 0; store.save(); draw(); }));
     q('[data-run]').onclick = () => { if (timer) return stop(); audio(); wake(true); n = 0; next = now() + .1; timer = setInterval(beat, 25); beat(); q('[data-run]').textContent = 'Stopp'; };
     q('[data-tap]').onclick = () => { const t = now(); if (taps.length && t - taps.at(-1) > 2) taps.length = 0; taps.push(t); if (taps.length > 5) taps.shift(); if (taps.length > 1) set(60 * (taps.length - 1) / (t - taps[0])); };
+    q('#mg').onchange = (e) => { s.g = e.target.value; if (GROOVES[s.g]) s.beats = GROOVES[s.g].beats; n = 0; store.save(); draw(); };
     d.addEventListener('close', stop); draw();
   });
 }

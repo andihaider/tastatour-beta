@@ -144,6 +144,7 @@ export const QUAL = {
   7: { iv: [0, 4, 7, 10], n: 'Dominantseptakkord' }, maj7: { iv: [0, 4, 7, 11], n: 'Dur mit großer Septime' }, m7: { iv: [0, 3, 7, 10], n: 'Moll mit kleiner Septime' },
   m7b5: { iv: [0, 3, 6, 10], n: 'halbvermindert' }, dim7: { iv: [0, 3, 6, 9], n: 'vermindert mit Septime' }, sus4: { iv: [0, 5, 7], st: [0, 3, 4], n: 'Quartvorhalt' },
   sus2: { iv: [0, 2, 7], st: [0, 1, 4], n: 'Sekundvorhalt' }, 6: { iv: [0, 4, 7, 9], st: [0, 2, 4, 5], n: 'Dur mit Sexte' }, 9: { iv: [0, 4, 7, 10, 14], n: 'Septnonakkord' },
+  add9: { iv: [0, 4, 7, 14], st: [0, 2, 4, 8], n: 'Dur mit None' }, m6: { iv: [0, 3, 7, 9], st: [0, 2, 4, 5], n: 'Moll mit Sexte' }, maj9: { iv: [0, 4, 7, 11, 14], n: 'Dur mit Septime und None' }, m9: { iv: [0, 3, 7, 10, 14], n: 'Moll mit Septime und None' },
 };
 const LET = 'cdefgab';
 /** Ton über einem Grundton: Buchstabenabstand und Halbtöne ergeben die richtige Schreibweise */

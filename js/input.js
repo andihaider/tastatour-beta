@@ -11,7 +11,12 @@ onChime((sec) => input.quiet(sec)); onBreak(() => { if (stream) { input.stopMic(
 const used = new Set(), last = new Map(); // zuletzt gedrückt je Taste: { k: Eingang und Kanal, t }
 let beat = 0;
 let offs = [];                // Abstand der letzten klaren Töne zur reinen Stimmung, in Cent
-const taps = new Set(), heard = new Set();
+const taps = new Set(), heard = new Set(), feet = new Set();
+// Keyboards ohne eigenen Klang: Die App spielt die gedrückten Töne selbst, samt Pedal
+const ringing = new Map(), waiting = new Set();
+function own(m, vel) { if (!store.d.settings.midisound) return; ringing.get(m)?.stop(); waiting.delete(m); ringing.set(m, playNote(m, { dur: 30, vel: .12 + .88 * vel })); }
+function rest(m) { const h = ringing.get(m); if (!h) return; if (input.pedal) return void waiting.add(m); h.stop(); ringing.delete(m); }
+function pedal(on) { if (on === input.pedal) return; input.pedal = on; if (!on) { waiting.forEach((m) => { ringing.get(m)?.stop(); ringing.delete(m); }); waiting.clear(); } feet.forEach((f) => f(on, now())); }
 export const input = {
   get mode() { return store.d.settings.input; },
   micOn: () => !!stream,
@@ -53,8 +58,9 @@ export const input = {
     const bind = () => midiAccess.inputs.forEach((i) => (i.onmidimessage = ({ data: [s, n, v] }) => {
       // Manche Keyboards senden jeden Ton doppelt, auf zwei Kanälen oder Eingängen
       if ((s & 0xf0) === 0x90 && v > 0) { used.add(i.id); const k = `${i.id}:${s & 15}`, p = last.get(n), t = now(); if (p && p.k !== k && t - p.t < .03) return; last.set(n, { k, t }); }
-      if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true, v / 127);
-      else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) press(n, 'midi', false);
+      if ((s & 0xf0) === 0xb0 && n === 64) return pedal(v >= 64);
+      if ((s & 0xf0) === 0x90 && v > 0) { own(n, v / 127); press(n, 'midi', true, v / 127); }
+      else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) { rest(n); press(n, 'midi', false); }
     }));
     midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected' && (used.has(e.port.id) || !midiAccess.inputs.size)) this.onGone?.(); }; bind();
     return midiAccess.inputs.size;
@@ -69,6 +75,11 @@ export const input = {
   },
   /** Bildschirmtaste gedrückt */
   touch(midi) { const h = playNote(midi, { dur: 1.6 }); quietUntil = now() + 0.4; press(midi, 'touch', true); return h; },
+  /** Bildschirmtaste losgelassen */
+  lift(midi) { heard.forEach((f) => f({ midi, src: 'touch', down: false, level: 0 })); },
+  /** Rechtes Pedal am MIDI-Keyboard gerade unten */
+  pedal: false,
+  onPedal(fn) { feet.add(fn); return () => feet.delete(fn); },
   quiet(sec) { quietUntil = Math.max(quietUntil, now() + sec); },
 
   /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi) } */

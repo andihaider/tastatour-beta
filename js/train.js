@@ -6,6 +6,8 @@ import { Keys } from './keys.js';
 import { input } from './input.js';
 import { now, playNote, click, stopAll, chime, warm } from './audio.js';
 import { store, dayKey, rateNote, strength, bump } from './store.js';
+import { playBar } from './band.js';
+import { pedalStep } from './pedal.js';
 import { addTake } from './concert.js';
 import { icon, esc, onLeave } from './ui.js';
 import { buddy, moodOf, drill, practise, shuffle, pickN, intro } from './steps.js';
@@ -120,14 +122,10 @@ function jam(root, s) {
     const paint = (c) => { keys.clear(); const t = chordTones(c).map((x) => pcOf(x.midi)); for (let m = keys.lo; m <= keys.hi; m++) { if (t.includes(pcOf(m)) || (s.plain && scale.includes(pcOf(m)))) keys.mark(m, 'mark'); else if (scale.includes(pcOf(m))) keys.mark(m, 'soft'); } };
     q('.now').textContent = s.plain ? '♪' : symText(ch[0]); q('.nx').textContent = s.plain ? '' : `dann ${symText(ch[1 % ch.length])}`; paint(ch[0]); fb.textContent = s.plain ? 'Alle farbigen Tasten passen.' : mic ? 'Nimm am besten Kopfhörer oder stell die Band leise.' : 'Orange sind die Akkordtöne, grün passt auch.';
     let run = false, off, start, next, lastBar = -1, n = 0, good = 0, onChord = 0, cur = ch[0], quietBars = new Set(), bars = 0; const rounds = s.rounds || 3, total = ch.length * rounds;
-    const T = (b) => start + (b * 60) / bpm, swing = s.style === 'swing' || s.style === 'blues';
-    const band = (bar) => {
-      const c = ch[bar % ch.length], v = voicing(c, 52).map((x) => x.midi), t = chordTones(c, 2).map((x) => (x.midi < 38 ? x.midi + 12 : x.midi)), b0 = bar * len, up = swing ? 2 / 3 : .5;
-      if (s.style === 'blues') [0, 1, 2, 3].forEach((k) => { playNote(t[0], { t: T(b0 + k), dur: .22, vel: .5 }); playNote(t[0] + (k % 2 ? 9 : 7), { t: T(b0 + k), dur: .22, vel: .35 }); playNote(t[0] + (k % 2 ? 9 : 7), { t: T(b0 + k + up), dur: .14, vel: .25 }); });
-      else if (s.style === 'swing') { [t[0], t[1], t[2], t[0] + (pick([1, -1]))].slice(0, len).forEach((m, k) => playNote(m, { t: T(b0 + k), dur: .42, vel: .55 })); [0, 1 + up].forEach((k) => v.slice(-3).forEach((m) => playNote(m, { t: T(b0 + k), dur: .25, vel: .28 }))); }
-      else { playNote(t[0], { t: T(b0), dur: (len * 60) / bpm * .9, vel: .55 }); v.forEach((m) => playNote(m, { t: T(b0), dur: (len * 60) / bpm * .92, vel: .22 })); }
-      for (let k = 0; k < len; k++) click(T(b0 + k + (swing && k % 2 === 0 && 0)), k === 0);
-    };
+    const T = (b) => start + (b * 60) / bpm;
+    // Stil aus der Lektion, sonst nach Tempo. Schwarze Tasten und ruhige Stücke bekommen die Ballade
+    const groove = s.groove || (len === 3 ? 'walzer' : s.style === 'swing' ? 'swing' : s.style === 'blues' ? 'shuffle' : s.plain || bpm < 85 ? 'ballade' : 'pop');
+    const band = (bar) => playBar(groove, [ch[bar % ch.length]], ch[(bar + 1) % ch.length], (b) => T(bar * len + b), { drums: true, bass: true, comp: true }, bar, bar === total - 1 || (ch.length > 2 && (bar + 1) % ch.length === 0));
     const stop = () => { run = false; off?.(); stopAll(); if (!root.isConnected) return; const part = n ? Math.round((good / n) * 100) : 0;
       fb.textContent = s.plain && n ? 'Das hast du gerade selbst erfunden.' : mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
       g.textContent = 'Weiter'; g.onclick = () => done({ score: null, jam: true }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
@@ -216,4 +214,4 @@ function jagd(root, s) {
     loop();
   });
 }
-export const more = { jagd, gq, chords, echo, sight, jam, record, todo, transp };
+export const more = { pedal: pedalStep, jagd, gq, chords, echo, sight, jam, record, todo, transp };

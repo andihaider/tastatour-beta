@@ -46,12 +46,12 @@ export class Keys {
     const live = new Map();
     const at = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.k'); return k && this.el.contains(k) ? +k.dataset.m : null; };
     const down = (e) => { const m = at(e); if (m == null) return; const h = input.touch(m); this.map.get(m).classList.add('down'); live.set(e.pointerId, { m, h }); };
-    const up = (e) => { const l = live.get(e.pointerId); if (!l) return; l.h.stop(); this.map.get(l.m)?.classList.remove('down'); live.delete(e.pointerId); };
+    const up = (e) => { const l = live.get(e.pointerId); if (!l) return; l.h.stop(); input.lift(l.m); this.map.get(l.m)?.classList.remove('down'); live.delete(e.pointerId); };
     this.el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.el.setPointerCapture?.(e.pointerId); down(e); });
     this.el.addEventListener('pointermove', (e) => { const l = live.get(e.pointerId); if (l && at(e) !== l.m) { up(e); down(e); } });
     for (const t of ['pointerup', 'pointercancel']) this.el.addEventListener(t, up);
     // Tastatur und Bildschirmvorleser: Pfeile wandern, Leertaste oder Enter spielt
-    const tap = (m) => { const h = input.touch(m), k = this.map.get(m); k.classList.add('down'); setTimeout(() => { h.stop(); k.classList.remove('down'); }, 350); };
+    const tap = (m) => { const h = input.touch(m), k = this.map.get(m); k.classList.add('down'); setTimeout(() => { h.stop(); input.lift(m); k.classList.remove('down'); }, 350); };
     this.el.addEventListener('click', (e) => { const k = e.target.closest?.('.k'); if (k && e.detail === 0) tap(+k.dataset.m); });
     this.el.addEventListener('keydown', (e) => { const k = e.target.closest?.('.k'); if (!k) return; const m = +k.dataset.m, d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { const n = this.map.get(m + d); if (n) { k.tabIndex = -1; n.tabIndex = 0; n.focus(); } e.preventDefault(); } else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); tap(m); } });
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());

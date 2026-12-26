@@ -37,9 +37,11 @@ const at = (t) => (t ? Math.max(ctx.currentTime, ctx.currentTime + t - now()) : 
 /**
  * Ein Klavierton: Saiten mit leicht gespreizten Obertönen, Anschlagpunkt bei einem Achtel der Saite,
  * zwei bis drei verstimmte Saiten je Taste (Schwebung), schneller und langsamer Ausklang, Hammer und Holz.
+ * Stärke und Ausklang der Obertöne sind an Messungen eines echten Flügels angelehnt: oben fast nur der Grundton, unten kaum Grundton,
+ * langer zweiter Ausklang. Gerechnet wird mit 24 kHz, darüber hat ein Klavierton nichts Hörbares: halber Speicher, halbe Rechenzeit.
  */
 let sound = 'fluegel';
-export const setSound = (s) => { if (s !== sound) { sound = s; buffers.clear(); } };
+export const setSound = (s) => { if (s !== sound) { sound = s; for (const k of buffers.keys()) if (typeof k === 'number') buffers.delete(k); } };
 /** Freispielbare Klänge: [Obertöne, Ausklang, Anschlag] */
 const EXTRA = {
   spieluhr: { h: [[1, 1], [3.98, .35], [6.9, .12], [2, .1]], life: 1.5, up: 12 },
@@ -57,16 +59,16 @@ function other(midi) {
 function tone(midi) {
   if (buffers.has(midi)) return buffers.get(midi);
   if (EXTRA[sound]) return other(midi);
-  const sr = ctx.sampleRate, f = 440 * 2 ** ((midi - 69) / 12), len = Math.floor(sr * Math.max(1.6, Math.min(5, 5 - (midi - 40) * .06)));
+  const sr = 24000, f = 440 * 2 ** ((midi - 69) / 12), len = Math.floor(sr * Math.max(2, Math.min(7.5, 8 - (midi - 40) * .1)));
   const buf = ctx.createBuffer(2, len, sr), D = [buf.getChannelData(0), buf.getChannelData(1)];
-  const B = 0.00012 * 2 ** ((midi - 48) / 9), life = 4.2 * 2 ** ((48 - midi) / 20), slope = 0.16 + Math.max(0, midi - 45) * 0.011, pan = Math.max(-1, Math.min(1, (midi - 62) / 30));
+  const B = 0.00012 * 2 ** ((midi - 48) / 9), life = 4.2 * 2 ** ((48 - midi) / 20), slope = 0.16 + Math.max(0, midi - 45) * 0.0088, thin = 10 ** (-Math.max(0, Math.min(20, (midi - 60) * 1.02)) / 20), ground = Math.max(.1, Math.min(1, (midi - 21) / 24)), pan = Math.max(-1, Math.min(1, (midi - 62) / 30));
   const strings = midi < 45 ? [[-.25, .5], [.25, .5]] : [[-.55, .36], [.1, .34], [.6, .3]]; // Verstimmung in Cent, Anteil
   let seed = midi * 7919; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1; // gleiche Taste, gleicher Klang
   for (let h = 1; h <= 22; h++) {
     const fh = f * h * Math.sqrt(1 + B * h * h); if (fh > Math.min(sr * .44, 9000)) break;
-    const amp = Math.exp(-(h - 1) * slope) * (.25 + .75 * Math.abs(Math.sin((Math.PI * h) / 7.6))) / Math.sqrt(h) * (midi < 48 && h === 1 ? .7 : 1);
+    const amp = Math.exp(-(h - 1) * slope) * (.25 + .75 * Math.abs(Math.sin((Math.PI * h) / 7.6))) / Math.sqrt(h) * (h === 1 ? ground : thin);
     if (amp < .0015) continue;
-    const quick = life * .16 / (1 + .13 * h), long = life / (1 + .22 * h), end = Math.min(len, Math.floor(sr * long * 7.5)), k1 = Math.exp(-1 / (sr * quick)), k2 = Math.exp(-1 / (sr * long));
+    const quick = life * .16 / (1 + .06 * h), long = life / (1 + .12 * h), end = Math.min(len, Math.floor(sr * long * Math.max(1, Math.log(amp * .28 / 2e-5)))), k1 = Math.exp(-1 / (sr * quick)), k2 = Math.exp(-1 / (sr * long));
     strings.forEach(([ct, g], si) => {
       const w = (2 * Math.PI * fh * 2 ** (ct / 1200)) / sr, c = 2 * Math.cos(w), ph = rnd() * .6; let a = Math.sin(ph), b = Math.sin(ph - w), e1 = .72, e2 = .28;
       const side = pan * .28 + (si - (strings.length - 1) / 2) * .16, gl = amp * g * (1 - side), gr = amp * g * (1 + side), L = D[0], R = D[1];
@@ -77,7 +79,7 @@ function tone(midi) {
   // Hammer: kurzes, dumpfes Geräusch, in der Höhe deutlicher
   for (const d of D) { let lp = 0, lp2 = 0; const n = Math.floor(sr * .05), k = .05 + (midi - 36) * .003; for (let i = 0; i < n; i++) { lp += (rnd() - lp) * k; lp2 += (lp - lp2) * .3; d[i] += lp2 * max * (.5 + (midi - 36) * .012) * Math.exp(-i / (sr * .008)); } }
   const at = Math.floor(sr * (midi < 60 ? .003 : .0015));
-  for (const d of D) for (let i = 0; i < len; i++) { d[i] *= .55 / max; if (i < at) d[i] *= i / at; if (i > len - 3000) d[i] *= (len - i) / 3000; }
+  for (const d of D) for (let i = 0; i < len; i++) { d[i] *= .55 / max; if (i < at) d[i] *= i / at; if (i > len - 9000) d[i] *= (len - i) / 9000; }
   buffers.set(midi, buf);
   return buf;
 }
@@ -92,7 +94,7 @@ export function playNote(midi, { t = 0, dur = 0.6, vel = 0.8 } = {}) {
   audio();
   const src = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), start = at(t);
   // leise klingt nicht nur leiser, sondern auch weicher
-  lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = Math.min(16000, 700 + 440 * 2 ** ((midi - 69) / 12) * (1.5 + 9 * vel * vel));
+  lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = Math.min(16000, 250 + 450 * Math.max(0, Math.min(1, (72 - midi) / 36)) + 440 * 2 ** ((midi - 69) / 12) * (1.6 + 9.5 * vel * vel));
   src.buffer = tone(midi);
   g.gain.setValueAtTime(vel, start);
   g.gain.setValueAtTime(vel, start + dur);
@@ -103,6 +105,13 @@ export function playNote(midi, { t = 0, dur = 0.6, vel = 0.8 } = {}) {
   return h;
 }
 export const stopAll = () => { active.forEach((h) => h.stop()); active.clear(); };
+
+/** Für eigene Klänge (Begleitband): Puffer abspielen, Zeit wie bei playNote */
+export function playBuffer(make, key, { t = 0, vel = .8, dur = 0 } = {}) {
+  audio(); const id = 'x:' + key; let b = buffers.get(id); if (!b) { const [l, r = l] = make(ctx.sampleRate); b = ctx.createBuffer(2, l.length, ctx.sampleRate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); buffers.set(id, b); }
+  const src = ctx.createBufferSource(), g = ctx.createGain(), s = at(t); src.buffer = b; g.gain.setValueAtTime(vel, s); if (dur) g.gain.setTargetAtTime(0, s + dur, .03); src.connect(g); g.connect(out); src.start(s); if (dur) src.stop(s + dur + .25);
+  const h = { stop() { try { g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, ctx.currentTime, .02); src.stop(ctx.currentTime + .1); } catch { /* schon zu Ende */ } } }; active.add(h); src.onended = () => active.delete(h); return h;
+}
 
 /** Klick oberhalb 5 kHz: stört die Tonerkennung nicht */
 export function click(t = 0, strong = false) {

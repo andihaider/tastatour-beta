@@ -74,7 +74,7 @@ export function readText(text, meter = [4, 4]) {
 export const STYLES = [['ruhig', 'Lang halten'], ['schlag', 'Jeder Schlag'], ['pop', 'Pop'], ['brech', 'Ton für Ton'], ['wechsel', 'Bumm-tschak'], ['welle', 'Wellen']];
 const to = (p, m) => ({ letter: p.letter, acc: p.acc, oct: p.oct + Math.round((m - p.midi) / 12), midi: m });
 /** Töne der rechten Hand. Bei vier Tönen übernimmt die linke Hand den Grundton */
-function upper(s) { const t = chordTones(s), { q } = parseChord(s), slash = s.includes('/'); return q === '9' ? [t[1], t[3], t[4]] : t.length > 3 && !slash && q !== '6' ? t.slice(1) : q === '6' ? [t[0], t[1], t[3]] : t.length > 3 ? [t[0], t[1], t[3]] : t; }
+function upper(s) { const t = chordTones(s), { q } = parseChord(s), slash = s.includes('/'); return t.length > 4 ? [t[1], t[3], t[4]] : t.length > 3 && !slash && !/6/.test(q) ? t.slice(1) : /6/.test(q) ? [t[0], t[1], t[3]] : t.length > 3 ? [t[0], t[1], t[3]] : t; }
 /** Kürzester Weg zum nächsten Griff: jede Lage prüfen, die nächste nehmen */
 function grips(list, lo) {
   let prev = null; return list.map((s) => { const t = upper(s).map((p) => ((p.midi % 12) + 12) % 12), src = upper(s); let best = null, cost = 1e9;
@@ -107,11 +107,11 @@ export function compose(o) {
   return build(list, all2, { id, title, by: o.by || 'Aus Akkorden', bpm, key, meter, level: 99, sym: 'Akkorde', chart, chords: seg.map((x) => [r4(x.t), x.s]) });
 }
 /** Akkordblatt um n Halbtöne verschieben */
-export function moveChart(o, n) {
-  if (!o.chart.bars.length) return o;
-  const key = keyAfter(o.key, n), mv = (s) => { const { root, q } = parseChord(s), b = s.split('/')[1], one = (r) => { const p = parsePitch(spell(parsePitch(r.letter + (r.acc > 0 ? '#' : r.acc < 0 ? 'b' : '') + 4).midi + n, key)); return cap(p.letter, p.acc); }; return one(root) + q + (b ? '/' + one(parseChord(b).root) : ''); };
-  return compose({ ...o, chart: { ...o.chart, bars: o.chart.bars.map((b) => b.map(mv)) } });
+export function moveBars(bars, from, n) {
+  const key = keyAfter(from, n), mv = (s) => { const { root, q } = parseChord(s), b = s.split('/')[1], one = (r) => { const p = parsePitch(spell(parsePitch(r.letter + (r.acc > 0 ? '#' : r.acc < 0 ? 'b' : '') + 4).midi + n, key)); return cap(p.letter, p.acc); }; return one(root) + q + (b ? '/' + one(parseChord(b).root) : ''); };
+  return bars.map((b) => b.map(mv));
 }
+export const moveChart = (o, n) => (o.chart.bars.length ? compose({ ...o, chart: { ...o.chart, bars: moveBars(o.chart.bars, o.key, n) } }) : o);
 
 // ——— Schreibansicht
 const IDEAS = [['Vier Akkorde für hundert Lieder', 'C G Am F'], ['Nachdenklich', 'Am F C G'], ['Wie in den Fünfzigern', 'C Am F G'], ['Kanon', 'C G Am Em F C F G'], ['Spanisch', 'Am G F E'], ['Blues in zwölf Takten', 'C7 C7 C7 C7 F7 F7 C7 C7 G7 F7 C7 C7'], ['Jazz', 'Dm7 G7 Cmaj7 A7']];

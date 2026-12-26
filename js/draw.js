@@ -167,8 +167,8 @@ export function drawScore(ctx, w, h, c, v) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const dot = (s) => (g.up ? 1 : -1) === s && g.ns.some((n) => /[!>]/.test(n.art || ''));
       if (v.fingers !== false && g.ns.some((n) => n.finger && !n.easy)) {
-        ctx.font = `700 ${Math.max(11, sp * 1.15)}px ${FONT}`; ctx.fillStyle = hue('#566457');
-        const fs = g.ns.map((n) => !n.easy && n.finger).filter(Boolean).reverse(), lh = sp * 1.15;
+        const size = v.tiny ? sp * 1.25 : Math.max(11, sp * 1.15); ctx.font = `700 ${size}px ${FONT}`; ctx.fillStyle = hue('#566457');
+        const fs = g.ns.map((n) => !n.easy && n.finger).filter(Boolean).reverse(), lh = Math.max(sp * 1.15, size * .9);
         const trip = g.beam && Math.abs(g.dur - 1 / 3) < .01 ? sp * 1.1 : 0, hi0 = Math.min(base[q] - 4 * sp, Y(q, hi) - sp, g.up && g.dur < 4 ? (g.beam ? g.beam.y - trip : Y(q, hi) - 3.3 * sp) : 1e9, dot(-1) ? Y(q, hi) - sp * 1.7 : 1e9), room = fs.length * lh + sp * .7;
         // Unter einen hohen Bogen passt der Fingersatz noch darunter
         const hiY = Math.max(g.slur === -1 && hi0 - g.arc < room ? Math.min(hi0, g.arc) : hi0, q === hs[0] ? sp * 1.6 + (fs.length - 1) * lh : 0);

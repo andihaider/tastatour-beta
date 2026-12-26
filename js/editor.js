@@ -71,7 +71,7 @@ export function edit(app, o, save, back) {
   const hear = () => { const e = ev()[at() - 1]; e?.[1].forEach((m) => playNote(m, { dur: .5, vel: .55 })); };
   const stop = () => { clearTimeout(playing); playing = 0; stopAll(); $('[data-play]')?.setAttribute('aria-pressed', false); };
   const quit = () => { if (!store() && !warned) { warned = true; return; } off(); removeEventListener('pagehide', store); document.removeEventListener('visibilitychange', hidden); stop(); back(![...o.src.r, ...o.src.l].some((x) => x[1].length)); };
-  off = input.onHeard(({ midi: m, src, down }) => { if (!app.contains($('.ed'))) return off(); if (down && (src === 'touch' || src === 'midi')) { if (src === 'midi') playNote(m, { dur: .4, vel: .5 }); note(m); } });
+  off = input.onHeard(({ midi: m, src, down }) => { if (!app.contains($('.ed'))) return off(); if (down && (src === 'touch' || src === 'midi')) { if (src === 'midi' && !store.d.settings.midisound) playNote(m, { dur: .4, vel: .5 }); note(m); } });
   addEventListener('pagehide', store); document.addEventListener('visibilitychange', hidden); if (input.mode === 'midi') input.startMidi().catch(() => {});
   $('[data-x]').onclick = $('[data-fin]').onclick = quit; $('[data-head]').onclick = () => head(o, (r) => { Object.assign(o, r); draw(); }, 'Übernehmen');
   $('[data-undo]').onclick = () => { const u = undo.pop(); if (u) { [o.src, s.at] = JSON.parse(u); draw(); } };

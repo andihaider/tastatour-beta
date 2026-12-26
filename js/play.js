@@ -19,6 +19,13 @@ export function feel(vels, c, hands) {
   if (hands !== 'b') { const i = vels.slice(1).map((x, k) => Math.abs(x.v - vels[k].v)); if (avg(i) > .16) return { ok: false, t: 'Manche Töne kamen viel lauter als andere. Lass die Finger nah an den Tasten.' }; if (avg(i) < .05) return { ok: true, t: 'Sehr gleichmäßiger Anschlag.' }; }
   return null;
 }
+/** Haltedauer mit MIDI-Keyboard: list = [{ n: Ton, got, want }] in Sekunden. Kurz gemeinte Töne und Töne im Pedal zählen nicht mit */
+export function held(list) {
+  const l = (list || []).filter((x) => x.want > .45 && !x.n.art?.includes('!')); if (l.length < 4) return null;
+  const short = l.filter((x) => x.got < x.want * .55), part = short.length / l.length;
+  if (part > .4) { const by = {}; short.forEach((x) => (by[x.n.bar] = (by[x.n.bar] || 0) + 1)); const b = +Object.entries(by).sort((a, c) => c[1] - a[1])[0][0]; return { ok: false, t: `Lange Töne hast du oft zu früh losgelassen, zum Beispiel in Takt ${b + 1}. Halte sie, bis der nächste kommt.` }; }
+  return l.length > 7 && part < .1 ? { ok: true, t: 'Die langen Töne hast du schön ausgehalten.' } : null;
+}
 let turned = false; // Dreh-Hinweis nur einmal pro Sitzung
 
 /**
@@ -41,6 +48,7 @@ export class Player {
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
     this.bpm = o.song.bpm * this.speed;
     this.clicks = this.beats(); this.build(); this.start();
+    this.offUp = input.onHeard(({ midi: m, src, down }) => { if (src !== 'midi' || down || !this.down) return; const x = this.down.get(m); if (!x) return; this.down.delete(m); if (!input.pedal && !this.dead && !this.held) (this.holds ||= []).push({ n: x.n, got: now() - x.t, want: ((x.n.full || x.n.dur) * 60) / this.bpm }); });
     this.onHide = () => { if (document.hidden) this.pause(); }; document.addEventListener('visibilitychange', this.onHide); this.onHalt = () => this.pause(); addEventListener('halt', this.onHalt);
   }
   /** Zählzeiten aus den echten Taktlängen: stimmt auch bei Auftakt und Taktwechsel */
@@ -166,7 +174,7 @@ export class Player {
     }
   }
   /** Anschlagstärke je Ton merken, nur mit MIDI-Keyboard bekannt */
-  touch(e, vel) { if (vel) for (const n of e.notes) if (vel.has(n.midi)) (this.vels ||= []).push({ n, v: vel.get(n.midi) }); }
+  touch(e, vel) { if (vel && this.mode === 'tempo') { this.down ||= new Map(); for (const n of e.notes) if (vel.has(n.midi)) this.down.set(n.midi, { n, t: now() }); } if (vel) for (const n of e.notes) if (vel.has(n.midi)) (this.vels ||= []).push({ n, v: vel.get(n.midi) }); }
   streak(ok) { this.row = ok ? (this.row || 0) + 1 : 0; this.best = Math.max(this.best || 0, this.row); answer(this.root, ok, null, true); }
   /** Funken an der Taste und Trefferwort */
   spark(e, word) {
@@ -283,8 +291,8 @@ export class Player {
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
     const lag = input.micOn() ? store.d.settings.lag : outLag();
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: feel(this.vels, this.c, this.hands), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: ((h, f) => (h && !h.ok ? h : f || h))(held(this.holds), feel(this.vels, this.c, this.hands)), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
       notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
-  stop() { this.dead = true; document.removeEventListener('visibilitychange', this.onHide); removeEventListener('halt', this.onHalt); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }
+  stop() { this.dead = true; this.offUp?.(); document.removeEventListener('visibilitychange', this.onHide); removeEventListener('halt', this.onHalt); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }
 }

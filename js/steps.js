@@ -72,7 +72,7 @@ function info(root, s) {
       const all = Math.min(6, todo.size), tip = Object.assign(document.createElement('p'), { className: 'try', textContent: all > 1 ? 'Tipp die farbigen Tasten an' : 'Tipp die farbige Taste an' }), hit = new Set(); pic.append(tip);
       pic.keys.el.addEventListener('pointerdown', (e) => { const k = e.target.closest('.k'); if (!k || !todo.has(+k.dataset.m) || hit.has(k) || hit.size >= all) return; hit.add(k); k.classList.add('ok'); if (hit.size === all) { tip.textContent = praiseWord(); tip.classList.add('yes'); setTimeout(() => root.isConnected && chime(), 350); } else if (all > 1) tip.textContent = `${hit.size} von ${all}`; });
     }
-    root.querySelector('.sq').onclick = () => speak(`${s.title}. ${s.text}`);
+    root.querySelector('.sq').onclick = () => speak(`${s.title}. ${s.text}`); if (store.d.settings.vorlesen) speak(`${s.title}. ${s.text}`);
     root.querySelector('.btn:not(.sq)').onclick = () => { hush(); done({ score: null }); };
   });
 }
@@ -205,7 +205,7 @@ export function intro(root, { kick, title, text, cta }) {
   return new Promise((ok) => {
     root.className = 'step introcard';
     root.innerHTML = `<div class="txt big">${toni(/Anhören/.test(kick) ? 'hoert' : 'froh', 'hop')}<small>${kick}</small><h2>${esc(title)}</h2><p>${text}</p></div><div class="foot"><button class="btn">${cta}</button></div>`;
-    root.querySelector('.btn').onclick = ok;
+    root.querySelector('.btn').onclick = () => { hush(); ok(); }; if (store.d.settings.vorlesen) speak(`${title}. ${text}`);
   });
 }
 async function listen(root, s, ctx) {
