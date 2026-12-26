@@ -39,7 +39,7 @@ function glyphs() {
 function put(ctx, path, x, y, s, col) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.fill(path); ctx.restore(); }
 
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, Roboto, sans-serif';
-const lowest = { r: 2, l: -10 }; // Stufe der untersten Linie (e4 bzw. g2)
+export const lowest = { r: 2, l: -10 }; // Stufe der untersten Linie (e4 bzw. g2)
 
 /** Canvas auf Gerätepixel bringen */
 export function fit(cv) {

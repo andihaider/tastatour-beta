@@ -85,12 +85,14 @@ function keyOf(notes, given) {
   let best = 0, c = 9; for (let k = -6; k <= 6; k++) { const x = out(k) + Math.abs(k) * .004; if (x < c) { c = x; best = k; } }
   return given && Math.abs(given) <= 7 && out(given) < c + .08 ? given : best;
 }
-export function parseMidi(buf, name = 'Stück') {
-  const raw = readMidi(buf), pick = choose(raw.parts); if (!pick.length) throw fail('In der Datei sind keine Noten.');
+export const parseMidi = (buf, name) => write(readMidi(buf), name);
+/** Rohdaten in Schlägen → Stück der App. Auch für Töne aus einer Aufnahme (hoeren.js) */
+export function write(raw, name = 'Stück', more = {}) {
+  const pick = choose(raw.parts); if (!pick.length) throw fail('In der Datei sind keine Noten.');
   let list = pick.length > 1 ? pick.flatMap((q, i) => q.notes.map((n) => ({ ...n, h: i ? 'l' : 'r' }))) : pick[0].notes.map((n) => ({ ...n, h: 'r' }));
   if (list.length > 12000) throw fail('Das Stück ist zu lang.');
   list.sort((a, b) => a.t - b.t || a.m - b.m); const loose = snap(list.filter((n) => n.h === 'r').concat()) * 1; const looseL = list.some((n) => n.h === 'l') ? snap(list.filter((n) => n.h === 'l')) : 0;
-  if (pick.length < 2) list = splitHands(list);
+  if (pick.length < 2) list = splitHands(list).map((n) => (n.fh ? { ...n, h: n.fh } : n));
   // Takte: Taktwechsel gelten ab ihrem Zeitpunkt
   const M = raw.meters.length ? [...raw.meters] : [[0, 4, 4]]; if (M[0][0] > 0) M.unshift([0, 4, 4]);
   const end = Math.max(...list.map((n) => n.t + .1)); let bars = [], s = 0, i = 0; const meter = [M[0][1], M[0][2]];
@@ -111,5 +113,5 @@ export function parseMidi(buf, name = 'Stück') {
   }
   const dur = raw.tempo.sort((a, b) => a[0] - b[0]).map(([t, b], k, l) => [(l[k + 1]?.[0] ?? Math.max(raw.last, t + 1)) - t, b]).sort((a, b) => b[0] - a[0])[0]?.[1] || 80;
   const rough = Math.max(loose, looseL) > .035, title = name.replace(/\.[^.]+$/, '').replace(/[_]+|\s+/g, ' ').replace(/ ?- ?(?=\S)/g, (x) => (x.trim() === x ? ' ' : ' - ')).trim() || 'Stück';
-  return build(list, bars, { id: 'own-' + Date.now().toString(36), title: (title[0].toUpperCase() + title.slice(1)).slice(0, 80), by: 'Eigene Noten', level: 99, bpm: Math.round(Math.max(20, Math.min(300, dur))), key: keyOf(list, raw.keys[0]), meter, rough: rough || undefined });
+  return build(list, bars, { id: 'own-' + Date.now().toString(36), title: (title[0].toUpperCase() + title.slice(1)).slice(0, 80), by: 'Eigene Noten', level: 99, bpm: Math.round(Math.max(20, Math.min(300, dur))), key: keyOf(list, raw.keys[0]), meter, rough: rough || undefined, ...more });
 }
