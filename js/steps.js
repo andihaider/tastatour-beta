@@ -268,7 +268,7 @@ export function review(r, fix) {
   const small = Math.min(...c.notes.map((n) => n.dur)), wide = Math.max(1, Math.min(2, Math.floor((Math.min(innerWidth, 560) - 110) / (c.barBeats * (small < .45 ? 56 : 34)))));
   // Fehlertakte zu Seiten zusammenfassen
   const pages = []; for (const b of badBars) { const l = pages.at(-1); if (!l || b > l[1]) pages.push([b, Math.min(r.to, b + wide - 1)]); }
-  let p = 0; sheet(`<h2></h2><div class="card rev"><canvas></canvas></div><ul class="revl"></ul><p class="cap key"><b class="g"></b> gleich richtig <b class="o"></b> gehakt</p><div class="row pg"><button class="btn ghost sq" data-l aria-label="Vorige Stelle">${icon('back')}</button><button class="btn ghost" data-h>Anhören</button><button class="btn ghost sq" data-r aria-label="Nächste Stelle">${icon('next')}</button></div>${fix ? '<div class="row"><button class="btn" data-f>Diese Stelle üben</button></div>' : ''}`, (d, close) => {
+  let p = 0; sheet(`<h2></h2><div class="card rev"><canvas></canvas></div><ul class="revl"></ul><p class="cap key"><b class="g"></b> gleich richtig <b class="o"></b> gehakt</p><div class="row pg"><button class="btn ghost sq" data-l aria-label="Vorige Stelle">${icon('back')}</button><button class="btn ghost" data-h>Anhören</button><button class="btn ghost sq" data-r aria-label="Nächste Stelle">${icon('next')}</button></div><div class="row">${canShow(r.song) ? '<button class="btn ghost" data-g aria-label="Finger ansehen">Finger</button>' : ''}${fix ? '<button class="btn" data-f>Stelle üben</button>' : ''}</div>`, (d, close) => {
     const q = (x) => d.querySelector(x), state = new Map(); evs.forEach((e) => e.notes.forEach((n) => state.set(n.hand + n.t + '/' + n.midi, e.clean ? COL.ok : '#c0561d')));
     const draw = () => {
       const [a, b] = pages[p], name = a === b ? `Takt ${a + 1}` : `Takt ${a + 1} und ${b + 1}`; q('h2').textContent = name; q('[data-l]').disabled = !p; q('[data-r]').disabled = p === pages.length - 1;
@@ -280,7 +280,7 @@ export function review(r, fix) {
     };
     q('[data-l]').onclick = () => { p--; stopAll(); draw(); }; q('[data-r]').onclick = () => { p++; stopAll(); draw(); };
     q('[data-h]').onclick = () => { stopAll(); const [a, b] = pages[p], t0 = now() + .12, s = 60 / (r.song.bpm * Math.min(.8, r.speed || 1)); c.notes.filter((n) => n.bar >= a && n.bar <= b && !n.tied && (two || n.hand === r.hands)).forEach((n) => playNote(n.midi, { t: t0 + (n.t - v[a].start) * s, dur: (n.full || n.dur) * s * .95, vel: .6 })); };
-    const f = q('[data-f]'); if (f) f.onclick = () => { close(); fix(pages[p]); }; d.addEventListener('close', stopAll); requestAnimationFrame(draw);
+    const g = q('[data-g]'); if (g) g.onclick = () => { stopAll(); handOver(r.song, pages[p][0], pages[p][1], r.hands); }; const f = q('[data-f]'); if (f) f.onclick = () => { close(); fix(pages[p]); }; d.addEventListener('close', stopAll); requestAnimationFrame(draw);
   });
 }
 

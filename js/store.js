@@ -22,6 +22,7 @@ const merge = (raw) => {
   for (const x in o.parts) if (!plain(o.parts[x]) || !plain(o.parts[x].s) || !plain(o.parts[x].j)) delete o.parts[x]; else for (const y in o.parts[x].s) if (!Number.isFinite(o.parts[x].s[y]?.n)) delete o.parts[x].s[y];
   for (const k of ['days', 'xpDays', 'hunt']) for (const x in o[k]) if (!Number.isFinite(o[k][x]) || (k !== 'hunt' && !DAY.test(x))) delete o[k][x];
   if (o.saved && !DAY.test(o.saved)) delete o.saved;
+  if (o.film) { if (!plain(o.film) || !plain(o.film.L)) delete o.film; else for (const x in o.film.L) if (!plain(o.film.L[x])) delete o.film.L[x]; else for (const y in o.film.L[x]) if (!Array.isArray(o.film.L[x][y]) || !o.film.L[x][y].every((n) => plain(n) && [n.s, n.d, n.m].every(Number.isFinite))) delete o.film.L[x][y]; }
   return o;
 };
 let data;
