@@ -1,6 +1,7 @@
 // Die Band: berechnetes Schlagzeug, Bass und Akkorde in verschiedenen Stilen
 import { chordTones, voicing, parseChord, pcOf } from './theory.js';
 import { playNote, playBuffer } from './audio.js';
+import { SPLIT } from './blatt.js';
 
 // ——— Klänge (je eine Funktion: Abtastrate → Kanäle)
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
@@ -35,7 +36,8 @@ export const GROOVES = {
   shuffle: { n: 'Blues', beats: 4, bpm: 104, swing: true, d: { ride: every(.5, 4, (i) => (i % 2 ? .6 : 1)), kick: [[0, .9], [2, .8]], snare: [[1, .85], [3, .95]] }, bass: (b) => [[0, b.root, .9], [1, b.third, .9, .85], [2, b.fifth, .9, .9], [3, b.sixth, .9, .85]], comp: [[.5, .4, .24], [2.5, .4, .24]] },
   swing: { n: 'Swing', beats: 4, bpm: 132, swing: true, d: { ride: [[0, .9], [1, 1.05], [1.5, .6], [2, .9], [3, 1.05], [3.5, .6]], hat: [[1, .9], [3, .9]], brush: [[1, .5], [3, .5]] }, bass: (b) => [[0, b.root, .92], [1, b.third, .92, .85], [2, b.fifth, .92, .9], [3, b.lead, .92, .85]], comp: [[0, .4, .24], [1.5, .4, .22]] },
   bossa: { n: 'Bossa Nova', beats: 4, bpm: 124, d: { shake: every(.5, 4, (i) => (i % 2 ? .7 : 1)), kick: [[0, .6], [1.5, .45], [2, .6], [3.5, .45]], rim: [[0, .8], [1.5, .8], [3, .8]] }, d2: { rim: [[1, .8], [2.5, .8]] }, bass: (b) => [[0, b.root, 1.4], [1.5, b.fifth, .45, .8], [2, b.fifth, 1.4, .9], [3.5, b.root, .45, .75]], comp: [[0, .9, .22], [1.5, .9, .24], [3, .4, .2]] },
-  walzer: { n: 'Walzer', beats: 3, bpm: 138, d: { kick: [[0, .7]], brush: [[1, .8], [2, .7]], hat: [[1, .5], [2, .5]] }, bass: (b, i) => [[0, i % 2 ? b.fifth : b.root, .95]], comp: [[1, .6, .24], [2, .6, .21]] },
+  walzer: { n: 'Walzer', meter: '3/4', beats: 3, bpm: 138, d: { kick: [[0, .7]], brush: [[1, .8], [2, .7]], hat: [[1, .5], [2, .5]] }, bass: (b, i) => [[0, i % 2 ? b.fifth : b.root, .95]], comp: [[1, .6, .24], [2, .6, .21]] },
+  sechs: { n: 'Sechsachtel', meter: '6/8', pulse: 1.5, beats: 3, bpm: 84, d: { hat: every(.5, 3, (i) => (i % 3 ? .55 : 1)), kick: [[0, 1], [1, .5]], snare: [[1.5, .9]] }, bass: (b, i) => [[0, b.root, 1.4], [1.5, i % 2 ? b.root : b.fifth, .95, .85], [2.5, b.fifth, .45, .7]], comp: [[0, 1.45, .28], [1.5, 1.45, .24]] },
   reggae: { n: 'Reggae', beats: 4, bpm: 78, d: { hat: every(.5, 4, (i) => (i % 2 ? .9 : .5)), kick: [[2, 1]], rim: [[2, .9]] }, bass: (b) => [[0, b.root, .9], [1.5, b.root, .4, .8], [2, b.third, .4, .85], [2.5, b.fifth, .9, .9]], comp: [[.5, .22, .3], [1.5, .22, .3], [2.5, .22, .3], [3.5, .22, .3]] },
 };
 /** Basstöne zu einem Akkord, next: folgender Akkord für den Leitton auf der letzten Zählzeit */
@@ -44,14 +46,22 @@ export function bassOf(s, next = s) {
   const to = low(pcOf(chordTones(next)[0].midi)), third = up(own[1]), fifth = up(own[2]);
   return { root, third, fifth, sixth: up((own[0] + (/^m(?!aj)|dim/.test(q) ? 10 : 9)) % 12), lead: to + (Math.abs(to + 1 - fifth) <= Math.abs(to - 1 - fifth) ? 1 : -1) };
 }
+/** Welcher Stil zu einem Stück passt, null: keiner */
+export const styleFor = (song) => { const m = (song.meter || [4, 4]).join('/'); return { '3/4': 'walzer', '6/8': 'sechs' }[m] || (m === '4/4' || m === '2/4' ? (song.bpm < 84 ? 'ballade' : song.bpm < 116 ? 'pop' : 'rock') : null); };
+/** Wo die Akkorde im Takt beginnen: wie im Akkordblatt, letzter Wert ist das Taktende */
+export const starts = (g, n) => { const G = GROOVES[g], l = SPLIT[G.meter || '4/4'][n - 1] || Array(n).fill(G.beats / n); let t = 0; return [0, ...l.map((d) => (t += d))]; };
+/** So viele Takte lang steht der Akkord schon: dann darf der Bass zur Quinte wechseln */
+export const same = (bars, i, n = bars.length) => { let k = 0; while (k < n && k < i && bars[(i - k - 1) % bars.length].length === 1 && bars[(i - k - 1) % bars.length][0] === bars[i % bars.length][0]) k++; return k; };
 /** Einen Takt spielen. chords: 1 bis 4 Akkorde, at(schlag) → Zeit, on: { drums, bass, comp }, n: Taktnummer, end: letzter Takt der Runde */
 export function playBar(g, chords, next, at, on, n = 0, end = false) {
-  const G = GROOVES[g], sw = (b) => (G.swing && Math.abs((b % 1) - .5) < .01 ? b + 1 / 6 : b), part = G.beats / chords.length, of = (b) => Math.min(chords.length - 1, Math.floor(b / part + 1e-6)), rate = at(1) - at(0);
+  const G = GROOVES[g], sw = (b) => (G.swing && Math.abs((b % 1) - .5) < .01 ? b + 1 / 6 : b), S = on.at || starts(g, chords.length), LEN = on.len || G.beats, of = (b) => Math.max(0, S.findLastIndex((x, i) => i < chords.length && x <= b + 1e-6)), rate = at(1) - at(0);
   if (on.drums) {
-    const D = n % 2 && G.d2 ? { ...G.d, ...G.d2 } : G.d; for (const [k, l] of Object.entries(D)) for (const [b, v] of l) if (!(end && b >= G.beats - 1 && k !== 'hat' && k !== 'ride' && k !== 'shake')) hit(k, at(sw(b)), v * (.94 + ((n * 7 + b * 13) % 5) * .03));
+    const D = n % 2 && G.d2 ? { ...G.d, ...G.d2 } : G.d; for (const [k, l] of Object.entries(D)) for (const [b, v] of l) if (b < LEN - .01 && !(end && b >= G.beats - 1 && k !== 'hat' && k !== 'ride' && k !== 'shake')) hit(k, at(sw(b)), v * (.94 + ((n * 7 + b * 13) % 5) * .03));
     // Kleiner Übergang am Ende jeder Runde, danach ein Becken
     if (end) [[G.beats - 1, 'snare', .7], [G.beats - .5, G.beats === 3 || g === 'ballade' || g === 'bossa' ? 'rim' : 'tom', .8]].forEach(([b, k, v]) => hit(k, at(sw(b)), v)); if (n && !on.first && on.top) hit('crash', at(0), .8);
   }
-  if (on.bass) { const done = new Set(); for (const [b, , d, v = 1] of G.bass(bassOf(chords[0], next), n)) { const i = of(b), B = bassOf(chords[i], chords[i + 1] || next), l = G.bass(B, n).find((x) => x[0] === b), first = !done.has(i); done.add(i); pluck(first && i ? B.root : l[1], at(sw(b)), Math.min(d, part * (i + 1) - b) * rate, v); } chords.forEach((c, i) => done.has(i) || pluck(bassOf(c).root, at(i * part), part * rate * .9, .9)); }
-  if (on.comp) { const seen = new Set(); for (const [b, d, v] of G.comp) { const i = of(b); seen.add(i); voicing(chords[i], 53).slice(-4).forEach((x) => playNote(x.midi, { t: at(sw(b)), dur: Math.min(d, part * (i + 1) - b) * rate, vel: v * 1.45 })); } chords.forEach((c, i) => seen.has(i) || voicing(c, 53).slice(-4).forEach((x) => playNote(x.midi, { t: at(i * part), dur: part * rate * .85, vel: .36 }))); }
+  // Jeder Akkord setzt genau auf seinem Platz ein, auch wenn das Muster dort keinen Ton hat
+  const fill = (l) => [...l, ...S.slice(1, -1).filter((x) => !l.some((e) => Math.abs(e[0] - x) < .01)).map((x) => [x])].sort((a, b) => a[0] - b[0]), alt = chords[0].includes('/') ? 0 : on.same || 0;
+  if (on.bass) { const P = fill(G.bass(bassOf(chords[0], next), alt)).filter((x) => x[0] < LEN - .01); P.forEach(([b, , d = 9, v = .9], k) => { const i = of(b), B = bassOf(chords[i], chords[i + 1] || next), l = G.bass(B, alt).find((x) => x[0] === b); pluck(l && b !== S[i] || !i && l ? l[1] : B.root, at(sw(b)), Math.min(d, S[i + 1] - b, (P[k + 1]?.[0] ?? LEN) - b) * rate, v); }); }
+  if (on.comp) { const P = fill(G.comp).filter((x) => x[0] < LEN - .01); P.forEach(([b, d = 9, v = .25], k) => { const i = of(b); voicing(chords[i], 53).slice(-4).forEach((x) => playNote(x.midi, { t: at(sw(b)), dur: Math.min(d, S[i + 1] - b, (P[k + 1]?.[0] ?? LEN) - b) * rate, vel: v * 1.45 })); }); }
 }

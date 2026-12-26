@@ -19,14 +19,22 @@ export function whatChord(ms) {
   const full = inv > 0 ? `${sym}/${root2(own[inv])}` : sym;
   return { sym, full, inv, tones, name: chordName(sym), text: symText(full) };
 }
-const root2 = (p) => p.letter.toUpperCase() + (p.acc > 0 ? '#' : p.acc < 0 ? 'b' : '');
+const root2 = (q) => { const p = Math.abs(q.acc) > 1 ? parsePitch(spell(q.midi)) : q; return p.letter.toUpperCase() + (p.acc > 0 ? '#' : p.acc < 0 ? 'b' : ''); };
 const IV = ['Prime', 'kleine Sekunde', 'große Sekunde', 'kleine Terz', 'große Terz', 'Quarte', 'Tritonus', 'Quinte', 'kleine Sexte', 'große Sexte', 'kleine Septime', 'große Septime', 'Oktave'];
 const LAGE = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung', 'None im Bass'];
+/** Zwei Töne so schreiben, dass der Name zum Abstand passt: C und Es sind eine Terz, C und Dis wären eine Sekunde */
+const STEPS = [[0], [1], [1], [2], [2], [3], [3, 4], [4], [5], [5], [6], [6]], LET = 'cdefgab', PC = [0, 2, 4, 5, 7, 9, 11];
+function pair(a, b) {
+  let best = null; const d = (b - a) % 12;
+  for (let i = 0; i < 7; i++) for (const x of [0, 1, -1]) { if (((PC[i] + x) % 12 + 12) % 12 !== pcOf(a)) continue;
+    for (const st of STEPS[d]) { const j = (i + st) % 7, y = ((pcOf(b) - PC[j] + 18) % 12) - 6; if (Math.abs(y) > 1) continue; const p = [[i, x, a], [j, y, b]], c = Math.abs(x) + Math.abs(y) + p.reduce((s, [k, q]) => s + (q === 1 && (k === 2 || k === 6) || q === -1 && (k === 0 || k === 3) ? .8 : 0), 0) + (x * y < 0 ? 1 : 0); if (!best || c < best.c - 1e-9) best = { c, p }; } }
+  return best ? best.p.map(([k, acc, m]) => ({ letter: LET[k], acc, oct: Math.floor((m - acc) / 12) - 1, midi: m })) : [a, b].map((m) => parsePitch(spell(m)));
+}
 /** Alles, was die Anzeige braucht: große Überschrift, eine Zeile Erklärung, Noten */
 export function describe(ms) {
   const l = [...new Set(ms)].sort((a, b) => a - b); if (!l.length) return null;
-  const c = whatChord(l); if (c) return { big: c.text, line: `${c.name}, ${LAGE[c.inv]}`, tones: c.tones, sym: c.sym };
-  const tones = l.map((m) => { return parsePitch(spell(m)); });
+  const c = whatChord(l); if (c) return { big: c.text, line: `${c.name}, ${LAGE[/^(add9)$/.test(c.sym.replace(/^[A-G][#b]?/, '')) && c.inv === 3 ? 4 : c.inv]}`, tones: c.tones, sym: c.sym };
+  const tones = l.length === 2 ? pair(...l) : l.map((m) => parsePitch(spell(m)));
   if (l.length === 1) return { big: nameOf(l[0]), line: 'Ein einzelner Ton', tones };
   if (l.length === 2) { const d = l[1] - l[0], o = Math.floor((d - 1) / 12); return { big: tones.map(nameP).join(' '), line: d <= 12 ? IV[d] : `${IV[d - 12 * o]} plus ${o === 1 ? 'eine Oktave' : `${o} Oktaven`}`, tones }; }
   const pcs = [...new Set(l.map(pcOf))]; return { big: tones.slice(0, 6).map(nameP).join(' '), line: pcs.length === 1 ? 'Ein Ton in mehreren Oktaven' : pcs.length === 2 ? 'Zwei verschiedene Töne, ein Akkord braucht drei' : 'Dafür kenne ich keinen Akkordnamen', tones };

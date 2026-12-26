@@ -26,8 +26,9 @@ export function unpack(text, id) {
   return { ...head, hands: ['r', 'l'].filter((h) => notes.some((n) => n[6] === h)).join(''), notes, rests, bars, level: 99, ...(p.rough ? { rough: true } : {}) };
 }
 /** Datei anbieten: am Handy über „Teilen“, sonst als Download. false: abgebrochen */
-export async function give(file) {
-  try { if ((isIOS || isAndroid) && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
+export async function give(one) {
+  const files = [].concat(one); // Alle auf einmal: Nach dem ersten Teilen erlaubt das Handy kein zweites ohne neuen Tipp
+  try { if ((isIOS || isAndroid) && navigator.canShare?.({ files })) { await navigator.share({ files }); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
+  for (const file of files) { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); if (files.length > 1) await new Promise((ok) => setTimeout(ok, 250)); } return true;
 }
 export const pieceFile = (o) => new File([pack(o)], `${o.title.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || 'stueck'}.tastatour.json`, { type: 'application/json' });

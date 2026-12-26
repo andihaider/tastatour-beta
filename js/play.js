@@ -1,4 +1,5 @@
 // Spielansicht: Noten oben, fallende Töne in der Mitte, Tasten unten
+import { GROOVES, playBar } from './band.js';
 import { hue, veil } from './look.js';
 import { compile, eventsOf, isBlack, nameOf, nameP, chordTones, voicing } from './theory.js';
 import { drawScore, fit, xScale, headWidth, COL } from './draw.js';
@@ -46,7 +47,7 @@ export class Player {
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
     this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.offs = new Map(); this.offsets = []; this.hits = 0;
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
-    this.bpm = o.song.bpm * this.speed;
+    this.bpm = o.song.bpm * this.speed; this.groove = this.mode !== 'wait' && GROOVES[o.groove] ? o.groove : null;
     this.clicks = this.beats(); this.build(); this.start();
     this.offUp = input.onHeard(({ midi: m, src, down }) => { if (src !== 'midi' || down || !this.down) return; const x = this.down.get(m); if (!x) return; this.down.delete(m); if (!input.pedal && !this.dead && !this.held) (this.holds ||= []).push({ n: x.n, got: now() - x.t, want: ((x.n.full || x.n.dur) * 60) / this.bpm }); });
     this.onHide = () => { if (document.hidden) this.pause(); }; document.addEventListener('visibilitychange', this.onHide); this.onHalt = () => this.pause(); addEventListener('halt', this.onHalt);
@@ -102,18 +103,26 @@ export class Player {
   schedule() {
     const until = now() + 0.18, metro = store.d.settings.metronome;
     for (; this.next < this.clicks.length && this.time(this.clicks[this.next][0]) < until; this.next++) {
-      const [b, one] = this.clicks[this.next], pre = b < this.t0 - 1e-6; if (pre || (metro && this.mode === 'tempo')) click(this.time(b), one);
+      const [b, one] = this.clicks[this.next], pre = b < this.t0 - 1e-6; if (pre || (metro && this.mode === 'tempo' && !this.groove)) click(this.time(b), one);
     }
     // Vorspielen – oder die andere Hand begleiten, wenn kein Mikrofon mithört
     const accompany = this.mode === 'listen' ? () => true : (n) => this.hands !== 'b' && n.hand !== this.hands && this.backing();
     const to = ((until - this.clock0) * this.bpm) / 60;
     for (const n of this.notes) if (!n.tied && n.t >= this.nextNote - 1e-6 && n.t < to && accompany(n)) playNote(n.midi, { t: this.time(n.t), dur: ((n.full || n.dur) * 60) / this.bpm * (n.art?.includes('!') ? .4 : .97), vel: Math.min(1, (this.mode === 'listen' ? (n.hand === 'r' ? 1.12 : .72) * (n.loud ?? .7) : .35) * (n.art?.includes('>') ? 1.25 : 1)) });
-    if (this.mode !== 'listen' && this.backing()) this.band(this.nextNote, to, (t) => this.time(t));
+    if (this.groove) this.drums(this.nextNote, to);
+    if (this.mode !== 'listen' && !this.groove && this.backing()) this.band(this.nextNote, to, (t) => this.time(t));
     this.nextNote = Math.max(this.nextNote, to);
   }
   /** Darf die App mitspielen? Mit Mikrofon nur, wenn jemand Kopfhörer trägt */
   backing() { const b = store.d.settings.band; return b === 'on' || (b === 'auto' && !input.micOn()); }
   /** Begleitband unter einstimmigen Liedern: Bass auf der Eins, Akkorde dazwischen */
+  /** Schlagzeug und Bass zum Lied: Takt für Takt, Akkorde aus der Akkordspur, sonst nur Schlagzeug */
+  drums(a, b) {
+    const all = this.c.voices[0].bars, ch = this.c.band || this.c.chords || [], full = this.c.barBeats, last = (t) => ch.filter((x) => x.t <= t + 1e-6).at(-1)?.n;
+    for (let i = this.from; i <= this.to; i++) { const v = all[i]; if (v.start < a - 1e-6 || v.start >= b || v.len < full - .01) continue;
+      const inside = ch.filter((x) => x.t > v.start + .01 && x.t < v.start + v.len - .01), one = last(v.start), l = [...(one ? [{ t: v.start, n: one }] : []), ...inside], k = i - this.from;
+      playBar(this.groove, l.length ? l.map((x) => x.n) : ['C'], last(v.start + v.len) || one || 'C', (q) => this.time(v.start + q), { drums: true, bass: !!one, comp: !!one && !this.song.l, at: one ? [...l.map((x) => x.t - v.start), v.len] : null, len: v.len, same: this.groove === 'walzer' && i && !inside.length && last(all[i - 1].start) === one ? k % 2 : 0 }, k, (k % 8 === 7 || i === this.to) && v.len >= 3); }
+  }
   band(a, b, at) {
     if (!this.c.band || !this.clicks) return;
     for (const [t, one] of this.clicks) {

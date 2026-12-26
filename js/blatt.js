@@ -37,7 +37,7 @@ export function keyOfChords(bars) {
   return best;
 }
 /** Wie viele Akkorde passen in einen Takt, und wie lange dauert jeder? */
-const SPLIT = { '4/4': [[4], [2, 2], [2, 1, 1], [1, 1, 1, 1]], '3/4': [[3], [2, 1], [1, 1, 1]], '6/8': [[3], [1.5, 1.5]] };
+export const SPLIT = { '4/4': [[4], [2, 2], [2, 1, 1], [1, 1, 1, 1]], '3/4': [[3], [2, 1], [1, 1, 1]], '6/8': [[3], [1.5, 1.5]] };
 export const METERS = Object.keys(SPLIT), roomOf = (meter) => SPLIT[meter.join('/')].length;
 export const refit = (bars, meter) => { const n = roomOf(meter); return bars.flatMap((b) => { const out = []; for (let i = 0; i < b.length; i += n) out.push(b.slice(i, i + n)); return out; }); };
 /** Text mit Akkorden lesen. Liedtext, Kopfzeilen und Griffbilder bleiben draußen. { bars, soft, left } */

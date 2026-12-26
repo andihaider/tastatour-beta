@@ -105,7 +105,7 @@ export function drill(root, { title, items, lo, hi, render, showAfter, onItem, h
     const next = () => {
       clearTimeout(timer); clearTimeout(armT); if (dead) return;
       if (!root.isConnected || i >= items.length) { dead = true; input.clear(); return done({ score: right / items.length }); }
-      const m = items[i], ms = m.ms || [m], t0 = now(), say = m.name || nameOf(m); let clean = true;
+      const m = items[i], ms = m.ms || [m], t0 = now(), say = m.name || nameOf(m); let clean = true, over = false;
       keys.clear(); card.className = 'card'; mood(showAfter === 'never' ? 'hoert' : 'froh'); fb.textContent = i ? '' : sub;
       const reveal = () => { ms.forEach((x) => keys.mark(x, clefOf(x), '')); };
       const wait = render(card, m, title) || 0;
@@ -113,7 +113,7 @@ export function drill(root, { title, items, lo, hi, render, showAfter, onItem, h
       const arm = () => !dead && input.expect(ms, {
         part: (x) => keys.flash(x, 'ok', 700),
         hit: () => {
-          clearTimeout(timer); dots[i].className = clean ? 'ok' : 'half'; if (clean) right++; answer(root, clean || null, (i + 1) / items.length);
+          over = true; clearTimeout(timer); dots[i].className = clean ? 'ok' : 'half'; if (clean) right++; answer(root, clean || null, (i + 1) / items.length);
           card.classList.add('ok'); mood('jubel'); fb.textContent = clean ? praiseWord() + '.' : `Ja, das ist ${say}.`;
           keys.clear(); ms.forEach((x) => keys.mark(x, 'ok')); onItem?.(m, clean, (now() - t0) * 1000); i++; setTimeout(next, 650);
         },
@@ -121,7 +121,7 @@ export function drill(root, { title, items, lo, hi, render, showAfter, onItem, h
       });
       clearTimeout(armT); if (wait) armT = setTimeout(arm, wait * 1000); else arm();
       root.querySelector('[data-help]').onclick = () => { clean = false; reveal(); };
-      root.querySelector('[data-skip]').onclick = () => { input.clear(); dots[i].className = 'bad'; onItem?.(m, false, 0); i++; answer(root, null, i / items.length); next(); };
+      root.querySelector('[data-skip]').onclick = () => { if (over) return; over = true; input.clear(); dots[i].className = 'bad'; onItem?.(m, false, 0); i++; answer(root, null, i / items.length); next(); };
     };
     next();
   });

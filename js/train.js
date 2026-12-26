@@ -6,7 +6,7 @@ import { Keys } from './keys.js';
 import { input } from './input.js';
 import { now, playNote, click, stopAll, chime, warm } from './audio.js';
 import { store, dayKey, rateNote, strength, bump } from './store.js';
-import { playBar } from './band.js';
+import { playBar, same } from './band.js';
 import { pedalStep } from './pedal.js';
 import { addTake } from './concert.js';
 import { icon, esc, onLeave } from './ui.js';
@@ -125,7 +125,7 @@ function jam(root, s) {
     const T = (b) => start + (b * 60) / bpm;
     // Stil aus der Lektion, sonst nach Tempo. Schwarze Tasten und ruhige Stücke bekommen die Ballade
     const groove = s.groove || (len === 3 ? 'walzer' : s.style === 'swing' ? 'swing' : s.style === 'blues' ? 'shuffle' : s.plain || bpm < 85 ? 'ballade' : 'pop');
-    const band = (bar) => playBar(groove, [ch[bar % ch.length]], ch[(bar + 1) % ch.length], (b) => T(bar * len + b), { drums: true, bass: true, comp: true }, bar, bar === total - 1 || (ch.length > 2 && (bar + 1) % ch.length === 0));
+    const band = (bar) => playBar(groove, [ch[bar % ch.length]], ch[(bar + 1) % ch.length], (b) => T(bar * len + b), { drums: true, bass: true, comp: true, same: same(ch.map((c) => [c]), bar) }, bar, bar === total - 1 || (ch.length > 2 && (bar + 1) % ch.length === 0));
     const stop = () => { run = false; off?.(); stopAll(); if (!root.isConnected) return; const part = n ? Math.round((good / n) * 100) : 0;
       fb.textContent = s.plain && n ? 'Das hast du gerade selbst erfunden.' : mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
       g.textContent = 'Weiter'; g.onclick = () => done({ score: null, jam: true }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };

@@ -25,7 +25,7 @@ export function page(cv, song, c, p, n, o, k) {
     const w = A4[0] - 2 * M, x0 = headWidth(p.sp, song.key, !a) + p.sp * 2.4, span = bars[b].start + bars[b].len - bars[a].start, full = b - a + 1 === p.per || c.bars <= p.per, first = p.rows[0], norm = bars[first[1]].start + bars[first[1]].len - bars[first[0]].start, wide = full ? w : x0 + (w - x0) * Math.min(1, span / norm);
     x.save(); x.translate(M, y); x.beginPath(); x.rect(-20, 0, w + 24, p.H); x.clip();
     drawScore(x, wide, p.H, c, { hands: o.hands, names: o.names, fingers: o.fingers, chords: o.chords ? c.chords : null, pos: bars[a].start, px: (wide - x0 - 6) / span, x0, key: song.key, showMeter: !a, only: [a, b], plain: true, tiny: true, paper: '#ffffff' });
-    x.restore(); if (a) { x.font = `600 10.5px ${F}`; x.fillStyle = '#6b766d'; x.textAlign = 'left'; x.fillText(a + 1 - (song.pickup ? 1 : 0), M, y + layout(p.H, o.hands, o.names).base[o.hands === 'b' ? 'r' : o.hands] - 4 * p.sp - 7); x.fillStyle = INK; }
+    x.restore(); if (a) { x.font = `600 10.5px ${F}`; x.fillStyle = '#6b766d'; x.textAlign = 'left'; x.fillText(a + 1, M, y + layout(p.H, o.hands, o.names).base[o.hands === 'b' ? 'r' : o.hands] - 4 * p.sp - 7); x.fillStyle = INK; }
   });
   x.font = `500 11px ${F}`; x.fillStyle = '#6b766d'; x.textAlign = 'center'; if (p.pages > 1) x.fillText(`${song.title}, Seite ${n + 1} von ${p.pages}`, A4[0] / 2, A4[1] - 20);
 }
@@ -62,7 +62,7 @@ export function printSheet(song) {
     q('[data-go]').onclick = (e) => busy(e.currentTarget, async () => {
       await paper(await blobs(song, c, p, o, 3), song.title);
     });
-    q('[data-img]').onclick = (e) => busy(e.currentTarget, async () => { const l = await blobs(song, c, p, o, 2), n = song.title.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || 'noten'; for (let i = 0; i < l.length; i++) if (!(await give(new File([l[i]], `${n}${l.length > 1 ? '-' + (i + 1) : ''}.png`, { type: 'image/png' })))) break; });
+    q('[data-img]').onclick = (e) => busy(e.currentTarget, async () => { const l = await blobs(song, c, p, o, 2), n = song.title.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || 'noten'; await give(l.map((b, i) => new File([b], `${n}${l.length > 1 ? '-' + (i + 1) : ''}.png`, { type: 'image/png' }))); });
     d.addEventListener('close', clean);
   });
 }
