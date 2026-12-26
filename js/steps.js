@@ -1,4 +1,5 @@
 // Lektionsschritte und Trainer
+import { handView } from './handbild.js';
 import { hue, veil } from './look.js';
 import { midi, nameOf, nameP, spell, pcOf, compile, eventsOf, chordTones, scaleTones, write, keyName } from './theory.js';
 import { snippet, drawScore, fit, COL, redraw, headWidth, xScale } from './draw.js';
@@ -38,6 +39,7 @@ const PICS = {
 };
 export function picture(el, p) {
   if (p.k === 'hands') return (el.innerHTML = HANDS);
+  if (p.k === 'hand') return handView(el, p);
   if (p.k === 'ball') return (el.innerHTML = BALL);
   if (p.k === 'ear') return (el.innerHTML = `<svg viewBox="0 0 320 150" aria-hidden="true">${[14, 34, 62, 40, 78, 104, 70, 46, 88, 58, 30, 16].map((h, i) => `<rect x="${22 + i * 24}" y="${75 - h / 2}" width="13" height="${h}" rx="6.500" fill="${i % 4 === 1 ? '#ec9f6e' : i % 4 === 3 ? '#86b8de' : '#24352c'}"/>`).join('')}</svg>`);
   if (p.k === 'steps') return (el.innerHTML = `<ol class="way">${['Anhören', 'Ton für Ton', 'Langsam im Takt', 'Im echten Tempo'].map((t) => `<li>${t}</li>`).join('')}</ol>`);

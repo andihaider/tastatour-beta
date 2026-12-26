@@ -220,7 +220,7 @@ export const STAGES = [
   ] },
   { title: 'Tonleitern', text: 'Der Daumen taucht unter, und Für Elise', lessons: [
     { id: 'skala', title: 'Der Daumen taucht unter', steps: [
-      { t: 'info', title: 'Acht Töne mit fünf Fingern', text: 'Spiel C, D, E mit 1, 2, 3. Während die 3 noch liegt, taucht der Daumen unter der Hand durch zum F. Dann geht es mit 2, 3, 4, 5 weiter bis zum hohen C.', pic: { k: 'keys', lo: 'c4', hi: 'c5', fingers: { c4: 1, d4: 2, e4: 3, f4: 1, g4: 2, a4: 3, b4: 4, c5: 5 } } },
+      { t: 'info', title: 'Acht Töne mit fünf Fingern', text: 'Spiel C, D, E mit 1, 2, 3. Während die 3 noch liegt, taucht der Daumen unter der Hand durch zum F. Dann geht es mit 2, 3, 4, 5 weiter bis zum hohen C.', pic: { k: 'hand', seq: "c4'1 d4'2 e4'3 f4'1 g4'2 a4'3 b4'4 c5'5" } },
       { t: 'play', song: 'tonleiter', mode: 'wait', hands: 'r' },
       { t: 'play', song: 'tonleiter', mode: 'wait', hands: 'l' },
       { t: 'play', song: 'tonleiter', mode: 'tempo', hands: 'r', speed: .8 },
@@ -233,7 +233,7 @@ export const STAGES = [
     ] },
     { id: 'elise1', title: 'Für Elise, rechte Hand', big: true, steps: [
       { t: 'listen', song: 'elise1' },
-      { t: 'info', title: 'Das berühmte Hin und Her', text: 'Finger 5 und 4 wechseln zwischen E und Dis. Bleib locker im Handgelenk und fang langsam an.', pic: { k: 'keys', lo: 'a4', hi: 'f5', fingers: { e5: 5, 'd#5': 4 } } },
+      { t: 'info', title: 'Das berühmte Hin und Her', text: 'Finger 5 und 4 wechseln zwischen E und Dis. Bleib locker im Handgelenk und fang langsam an.', pic: { k: 'hand', bpm: 76, seq: "e5'5 d#5'4 e5'5 d#5'4 e5'5 b4'1 d5'3 c5'2" } },
       { t: 'play', song: 'elise1', mode: 'wait' },
       { t: 'play', song: 'elise1', mode: 'tempo', speed: .6 },
     ] },

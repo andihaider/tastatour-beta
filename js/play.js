@@ -33,6 +33,11 @@ let turned = false; // Dreh-Hinweis nur einmal pro Sitzung
  * o: { song, hands, mode: wait|tempo|listen, speed, names, from, to, onEnd(result), onExit() }
  * result: { acc, errors: {takt: n}, late, hits, total, mode, speed, hands }
  */
+/** Vierhändig: je Person zählen. got: getroffene Töne je Ereignis, fault: Patzer je Hand. Ergebnis { r: {n, ok, acc}, l, both: {n, ok} } */
+export function share(events, state, got, fault) {
+  const out = {}; for (const h of ['r', 'l']) { const mine = events.filter((e) => e.notes.some((n) => n.hand === h)), extra = [...fault[h]].filter((e) => !mine.includes(e)).length, ok = mine.filter((e) => !fault[h].has(e) && (state.get(e.notes[0]) === 'ok' || e.notes.every((n) => n.hand !== h || got.get(e)?.has(n.midi)))).length; out[h] = { n: mine.length, ok: Math.max(0, ok - extra), acc: mine.length ? Math.max(0, ok - extra) / mine.length : 1 }; }
+  const two = events.filter((e) => new Set(e.notes.map((n) => n.hand)).size > 1); out.both = { n: two.length, ok: two.filter((e) => state.get(e.notes[0]) === 'ok' && !fault.r.has(e) && !fault.l.has(e)).length }; return out;
+}
 export class Player {
   constructor(root, o) {
     this.o = o; this.root = root; this.song = o.song; this.c = compile(o.song);
@@ -45,7 +50,7 @@ export class Player {
     this.names = this.paper ? false : pref === 'on' ? true : pref === 'off' ? false : o.names !== false;
     this.events = eventsOf(this.c, this.hands, this.from, this.to);
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
-    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.offs = new Map(); this.offsets = []; this.hits = 0;
+    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.offs = new Map(); this.offsets = []; this.hits = 0; this.got = new Map(); this.fault = { r: new Set(), l: new Set() };
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
     this.bpm = o.song.bpm * this.speed; this.groove = this.mode !== 'wait' && GROOVES[o.groove] ? o.groove : null;
     this.clicks = this.beats(); this.build(); this.start();
@@ -124,7 +129,7 @@ export class Player {
       playBar(this.groove, l.length ? l.map((x) => x.n) : ['C'], last(v.start + v.len) || one || 'C', (q) => this.time(v.start + q), { drums: true, bass: !!one, comp: !!one && !this.song.l, at: one ? [...l.map((x) => x.t - v.start), v.len] : null, len: v.len, same: this.groove === 'walzer' && i && !inside.length && last(all[i - 1].start) === one ? k % 2 : 0 }, k, (k % 8 === 7 || i === this.to) && v.len >= 3); }
   }
   band(a, b, at) {
-    if (!this.c.band || !this.clicks) return;
+    if (!this.c.band || !this.clicks || this.o.duo) return;
     for (const [t, one] of this.clicks) {
       if (t < Math.max(a, this.t0) - 1e-6 || t >= b - 1e-6) continue; const k = this.c.band.filter((x) => x.t <= t + 1e-6).pop(); if (!k) continue;
       const change = Math.abs(k.t - t) < 1e-6, d = 60 / this.bpm;
@@ -140,15 +145,18 @@ export class Player {
     this.say(this.names || this.paper ? '' : 'Lies die Note');
     if (this.el.skip) this.el.skip.hidden = true;
     input.expect(e.notes.map((n) => n.midi), {
-      hit: (t, src, vel) => { this.touch(e, vel); this.advance(t); },
-      part: (m) => this.keys.flash(m, 'ok', 500),
-      wrong: (m) => { this.err(e); this.slip(e, m); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
+      keep: this.o.duo, hit: (t, src, vel) => { this.touch(e, vel); this.advance(t); },
+      part: (m) => { this.half(e, m); this.keys.flash(m, 'ok', 500); },
+      wrong: (m) => { this.blame(e, m); this.err(e); this.slip(e, m); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
     });
   }
   label(e) { return [...new Set(e.notes.map((n) => nameP(n.p)))].join(' + '); }
   hint(e, text) { this.hinted = true; this.showKeys(e, true); this.say(text); }
   showKeys(e, on) { this.keys.unmark(); if (on) for (const n of e.notes) this.keys.mark(n.midi, n.hand, n.finger || ''); }
   err(e) { if (e && !this.bad.has(e)) { this.streak(false); this.bad.add(e); this.errors[e.bar] = (this.errors[e.bar] || 0) + 1; } }
+  half(e, m) { if (!this.got.has(e)) this.got.set(e, new Set()); this.got.get(e).add(m); }
+  /** Wessen Patzer war das? Es zählt, wessen Töne im Umkreis eines Taktes näher liegen */
+  blame(e, m) { if (!this.o.duo) return; const near = (h) => Math.min(99, ...this.notes.filter((n) => n.hand === h && Math.abs(n.t - e.t) <= this.c.barBeats).map((n) => Math.abs(n.midi - m))); this.fault[near('r') <= near('l') ? 'r' : 'l'].add(e); }
   /** Was stattdessen erklang, für die Auswertung */
   slip(e, m) { if (!this.slips.has(e)) this.slips.set(e, m); }
   advance(t, skipped) {
@@ -176,7 +184,7 @@ export class Player {
             const off = at - T; e.notes.forEach((n) => { this.state.set(n, 'ok'); this.keys.flash(n.midi, 'ok', 200); });
             this.offsets.push(off); this.offs.set(e, off); this.hits++; this.i++; this.streak(true); const o = off - lag; this.spark(e, Math.abs(o) < .07 ? 'Perfekt' : o < 0 ? 'Etwas früh' : 'Etwas spät');
           },
-          part: () => {}, wrong: (m) => { this.slip(e, m); this.keys.flash(m, 'bad', 250); },
+          keep: this.o.duo, part: (m) => { this.half(e, m); if (this.o.duo) this.keys.flash(m, 'ok', 200); }, wrong: (m) => { this.blame(e, m); this.slip(e, m); this.keys.flash(m, 'bad', 250); },
         });
       }
       break;
@@ -290,7 +298,7 @@ export class Player {
     // zurück zum Taktanfang, ein Takt Vorlauf wäre sonst mitten im Lied
     const b = this.c.voices[0].bars.filter((x) => x.start <= this.pos).pop() || { start: this.t0 };
     const back = Math.max(this.t0 - this.c.barBeats, b.start - 1);
-    while (this.i > 0 && this.events[this.i - 1].t >= b.start - 1e-6) { const e = this.events[--this.i]; if (this.state.get(e.notes[0]) === 'ok') { this.hits--; this.offsets.pop(); } else if (this.bad.delete(e)) this.errors[e.bar]--; e.notes.forEach((n) => this.state.delete(n)); }
+    while (this.i > 0 && this.events[this.i - 1].t >= b.start - 1e-6) { const e = this.events[--this.i]; if (this.state.get(e.notes[0]) === 'ok') { this.hits--; this.offsets.pop(); } else if (this.bad.delete(e)) this.errors[e.bar]--; this.got.delete(e); this.fault.r.delete(e); this.fault.l.delete(e); e.notes.forEach((n) => this.state.delete(n)); }
     this.startClock(back);
   }
   finish() {
@@ -300,7 +308,7 @@ export class Player {
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
     const lag = input.micOn() ? store.d.settings.lag : outLag();
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: ((h, f) => (h && !h.ok ? h : f || h))(held(this.holds), feel(this.vels, this.c, this.hands)), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: ((h, f) => (h && !h.ok ? h : f || h))(held(this.holds), feel(this.vels, this.c, this.hands)), from: this.from, to: this.to, bars: this.c.bars, song: this.song, ...(this.o.duo ? { duo: share(this.events, this.state, this.got, this.fault) } : {}),
       notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
   stop() { this.dead = true; this.offUp?.(); document.removeEventListener('visibilitychange', this.onHide); removeEventListener('halt', this.onHalt); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }

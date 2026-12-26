@@ -6,6 +6,8 @@ import { takes, dropTake, dropTakes } from './concert.js';
 import { importScore } from './import.js';
 import { STAGES, LESSONS } from './course.js';
 import { SONGS, ETUDES, songById, own, forget, TAGS, inTag, isXmas, findSongs, hardText } from './songs.js';
+import { handView } from './handbild.js';
+import { scaleSong } from './gen.js';
 import { runStep, practise, spotStep, shuffle } from './steps.js';
 import { input } from './input.js';
 import { audio, playNote, now, stopAll, chime, warm, setSound, clap } from './audio.js';
@@ -14,6 +16,7 @@ import { snippet, fit, redraw } from './draw.js';
 import { bandPage } from './begleiten.js';
 import { styleFor } from './band.js';
 import { duellPage } from './duell.js';
+import { duoPage, canDuo } from './vier.js';
 import { circlePage } from './zirkel.js';
 import { printSheet, blankSheet } from './druck.js';
 import { freePlay } from './frei.js';
@@ -326,6 +329,14 @@ function adjust(song, done) {
     q('[data-ok]').onclick = () => { const x = { ...(n ? (o.chart ? moveChart : shift)(o, n) : o), title: q('#at').value.trim() || o.title, bpm: +q('#ap').value }; close(); if (keepOwn(x)) done(songById(song.id)); };
   });
 }
+/** Vierhändig spielen. Punkte gehen an das Konto, das gerade offen ist */
+const duo = (song, back = render) => activity((root) => duoPage(root, () => { stopAll(); wake(false); back(); }, sized(song), (acc) => reward(12 * acc, 'g' + song.id)));
+/** Lieder für zwei zur Auswahl: Bekanntes zuerst, dann passend zur Stufe */
+function pickDuo() {
+  const st = stageNow() + 1, all = SONGS.filter(canDuo), near = (s) => Math.abs(s.level - Math.min(st, 7)) - (store.d.songs[s.id]?.stars ? 1.5 : 0) - (store.d.duo?.[s.id] ? 1 : 0), easy = all.filter((s) => s.band && !s.l && s.level < 5).sort((a, b) => near(a) - near(b)).slice(0, 6), both = all.filter((s) => s.l && s.level <= Math.max(6, st + 1)).sort((a, b) => near(a) - near(b)).slice(0, 6);
+  const li = (l) => `<div class="chips">${l.map((s) => `<button data-i="${s.id}">${esc(s.title)}<small>${store.d.duo?.[s.id] ? `Zusammen ${store.d.duo[s.id]} %` : `Stufe ${s.level}`}</small></button>`).join('')}</div>`;
+  sheet(`<h2>Welches Lied zu zweit?</h2><p class="cap">Mit leichter Melodie. Die Begleitung gibt es leicht, mittel oder fließend.</p>${li(easy)}<p class="cap">Jede Person spielt eine Hand</p>${li(both)}<p class="cap">Fast jedes andere Lied geht auch: Öffne es unter Lieder und tipp auf „Zu zweit spielen“.</p>`, (d, close) => d.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { close(); duo(songById(b.dataset.i)); })));
+}
 const tiny = new Map();
 /** Fassung für kleine Hände: gleiche Noten, engere Griffe */
 const smallOf = (s) => tiny.get(s.id) || tiny.set(s.id, { ...s, ...s.small }).get(s.id);
@@ -351,12 +362,12 @@ function songPage(song, back = render) {
       ${o.mode === 'tempo' ? `<label for="sp">Tempo <b id="spv">${o.speed} %</b></label><input type="range" id="sp" min="40" max="120" step="5" value="${o.speed}">` : ''}
       <label>Nur eine Stelle</label><div class="bars-s"><span>Takt</span><select id="fr" aria-label="Von Takt">${barOpts(o.from)}</select><span>bis</span><select id="to" aria-label="Bis Takt">${barOpts(o.to)}</select></div><button class="link" data-loop>${o.from > 0 || o.to < c.bars - 1 ? 'Diese Stelle' : 'Das Ganze'} in Schleife üben</button>
       ${song.small ? `<label class="sw"><span>Kleine Hände<small>Engere Griffe, gleiche Melodie</small></span><input type="checkbox" id="kl" ${store.d.settings.small ? 'checked' : ''}></label>` : ''}</details>
-      <button class="link" data-druck>Noten drucken</button>${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${(song.typed || song.chart) && !song.id.endsWith('~') ? `<button class="link" data-edit>${song.chart ? 'Akkorde und Begleitung ändern' : 'Noten bearbeiten'}</button>` : ''}<button class="link" data-adj>Name, Tempo, Tonart</button><button class="link" data-give>An ein anderes Gerät schicken</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
+      ${canDuo(song) && !etude ? '<button class="link" data-duo>Zu zweit spielen</button>' : ''}<button class="link" data-druck>Noten drucken</button>${x?.stars ? '<button class="link" data-rec>Fürs Konzert aufnehmen</button>' : ''}${song.own && store.d.goal !== song.id ? '<button class="link" data-wish>Als Wunschlied setzen</button>' : ''}${song.own ? `${(song.typed || song.chart) && !song.id.endsWith('~') ? `<button class="link" data-edit>${song.chart ? 'Akkorde und Begleitung ändern' : 'Noten bearbeiten'}</button>` : ''}<button class="link" data-adj>Name, Tempo, Tonart</button><button class="link" data-give>An ein anderes Gerät schicken</button>` : ''}${song.own ? '<button class="link danger" data-del>Dieses Stück löschen</button>' : ''}</div>
       <div class="foot"><button class="btn ghost sq" data-hear aria-label="Anhören">${icon('ear')}</button><button class="btn" data-go>Spielen</button></div></div>`;
     $('[data-b]').onclick = back; const nd = $('[data-need]'); if (nd) nd.onclick = () => brauch(song, () => reopen(song.id, back)); const pl = $('[data-plan]'); if (pl) pl.onclick = () => parts(song, () => reopen(song.id, back), back); $('.teil').ontoggle = (e) => (more.open = e.target.open);
     $$('[data-aim]').forEach((b) => (b.onclick = () => { o.aim = +b.dataset.aim; Object.assign(o, AIM[o.aim][2]); draw(); }));
     redraw($('.peek'), () => { const { ctx, w, h } = fit($('.peek')); drawSheet(ctx, w, h, { ...song, r: song.r, l: song.l }, { ...c, bars: Math.min(c.bars, w > 640 ? 8 : 3, (song.pickup ? 1 : 0) + Math.max(1, Math.floor((w - 100) / (c.barBeats * (Math.min(...c.notes.map((n) => n.dur)) < .45 ? 56 : 30))))) }); });
-    $('[data-druck]').onclick = () => printSheet(song);
+    $('[data-druck]').onclick = () => printSheet(song); const du = $('[data-duo]'); if (du) du.onclick = () => duo(song, () => reopen(song.id, back));
     const kl = $('#kl'); if (kl) kl.onchange = () => { store.d.settings.small = kl.checked; store.save(); };
     const gr = $('#gr'); if (gr) gr.onchange = () => { store.d.settings.groove = gr.checked; store.save(); };
     const rc = $('[data-rec]'); if (rc) rc.onclick = () => drillRun({ t: 'record', song, title: song.title, text: 'Einmal ganz durch, egal was passiert. Danach hörst du es wie ein Publikum.', ask: ['Ich habe durchgespielt', 'Das Tempo blieb gleich', 'Die Melodie war gut zu hören'] }, () => songPage(song, back));
@@ -396,7 +407,7 @@ function ueben() {
     <section class="box wish"><button data-goal>${icon('gem')}<span>${way ? (way.left ? `<strong>Noch ${plural(way.left, 'Lektion', 'Lektionen')} bis ${esc(way.title)}</strong>Dein Wunschlied` : `<strong>${esc(way.title)}: du bist so weit</strong>Tipp hier und such dir ein neues Ziel`) : '<strong>Was willst du mal spielen?</strong>Such dir ein Wunschlied aus'}</span>${icon('next')}</button>${way ? `<button class="link" data-nw>Was brauche ich dafür?</button><button class="link" data-way>${way.left ? 'Schon mal in Abschnitten anfangen' : 'In Abschnitten lernen'}</button>` : ''}</section>
     <h2 class="lh">Fähigkeiten</h2><p class="lp">Schaffst du eine Übung zweimal gut, wird sie schwerer.</p>
     <ul class="skills">${SKILLS.map((k) => { const s = skillOf(k.id), ok = lessonDone(k.need) || d.settings.unlock, nl = LESSONS.find((l) => l.id === k.need); return `<li class="${ok ? '' : 'shut'}"><button data-k="${k.id}" ${ok ? '' : 'data-shut'}><b class="no">${ok ? s.lv : icon('lock')}</b><span class="t">${k.title}<small>${ok ? k.name(s.lv) : `Ab Stufe ${nl.stage + 1}: ${nl.title}`}</small></span>${ok ? ladder(k) : ''}</button></li>`; }).join('')}</ul>
-    <h2 class="lh">Musik machen</h2><div class="tr"><button data-x="band" class="wide band-b"><strong>Mit Band spielen</strong><span>Schlagzeug, Bass und du</span>${BEAT}</button>${['free', 'rec', 'duell'].map(tile).join('')}<button data-x="new"><strong>Selbst schreiben</strong><span>Dein eigenes Akkordblatt</span></button></div>
+    <h2 class="lh">Musik machen</h2><div class="tr"><button data-x="band" class="wide band-b"><strong>Mit Band spielen</strong><span>Schlagzeug, Bass und du</span>${BEAT}</button><button data-x="vier" class="wide band-b vier-b"><strong>Zu zweit spielen</strong><span>Ein Lied, zwei Leute, ein Klavier</span>${FOUR}</button>${['free', 'rec', 'duell'].map(tile).join('')}<button data-x="new"><strong>Selbst schreiben</strong><span>Dein eigenes Akkordblatt</span></button></div>
     <h2 class="lh">Noten und Tasten</h2><div class="tr"><button data-x="jagd" class="wide hunt-b"><strong>Notenjagd</strong><span>${hb ? `Dein Rekord: ${hb} Noten` : 'Fang die Noten, bevor sie entwischen'}</span><canvas></canvas></button>${['read', 'find'].map(tile).join('')}</div>
     <h2 class="lh">Werkzeuge</h2><ul class="wz">${['metronome', 'pedal', 'look', 'zirkel', 'lexicon', 'papier'].map((k) => `<li><button data-x="${k}"><i>${icon(TOOLS[k].i)}</i><span class="t">${TOOLS[k].t}<small>${TOOLS[k].s}</small></span>${icon('next')}</button></li>`).join('')}</ul>
     <h2 class="lh">Tempo steigern</h2><p class="lp">Wenn ein Tempo sauber klappt, geht es etwas schneller weiter. Gezählt wird in Schlägen pro Minute.</p><ul class="list">${et}</ul>`); bindStats();
@@ -412,7 +423,7 @@ function ueben() {
 }
 /** Alles zum freien Üben: Titel, Zeile darunter, Zeichen, Start */
 const TOOLS = {
-  band: { t: 'Mit Band spielen', s: 'Schlagzeug, Bass und du', run: () => activity(bandPage, false) }, free: { t: 'Einfach spielen', s: 'Zeigt Töne und Akkorde', run: () => free() }, duell: { t: 'Tonkoffer', s: 'Merkspiel für zwei', run: () => activity(duellPage) }, new: { t: 'Selbst schreiben', s: 'Dein eigenes Akkordblatt', run: () => typeIn(newChart([]), render) },
+  band: { t: 'Mit Band spielen', s: 'Schlagzeug, Bass und du', run: () => activity(bandPage, false) }, free: { t: 'Einfach spielen', s: 'Zeigt Töne und Akkorde', run: () => free() }, vier: { t: 'Zu zweit spielen', s: 'Ein Lied, zwei Leute', run: () => pickDuo() }, duell: { t: 'Tonkoffer', s: 'Merkspiel für zwei', run: () => activity(duellPage) }, new: { t: 'Selbst schreiben', s: 'Dein eigenes Akkordblatt', run: () => typeIn(newChart([]), render) },
   rec: { t: 'Aufnehmen', s: 'Dir selbst zuhören', run: () => drillRun({ t: 'record', text: 'Spiel etwas, das du gerade übst. Danach hörst du es wie ein Publikum.', ask: ['Das Tempo blieb gleich', 'Die Melodie war gut zu hören', 'Ich habe bei Fehlern weitergespielt'] }) },
   jagd: { t: 'Notenjagd', s: 'Fang die Noten', run: () => hunt() }, read: { t: 'Noten lesen', s: 'Fragt öfter, was noch wackelt', run: () => choose('read') }, find: { t: 'Tasten finden', s: 'Name sehen, Taste treffen', run: () => choose('find') },
   metronome: { t: 'Metronom', s: 'Klick oder Schlagzeug', i: 'metro', run: () => metronome() }, pedal: { t: 'Pedal üben', s: 'Sauber wechseln, ohne Matsch', i: 'foot', run: () => drillRun({ t: 'pedal', title: 'Pedalwechsel im Takt', text: 'Greif die Akkorde mit links, vier Schläge lang. Der Fuß geht hoch, wenn die Finger drücken, und gleich wieder runter.', prog: [['C', 'F', 'G', 'C'], ['Am', 'F', 'C', 'G'], ['Dm', 'G', 'C', 'Am'], ['F', 'C', 'Bb', 'F']][Math.floor(Math.random() * 4)] }) },
@@ -421,22 +432,27 @@ const TOOLS = {
 const tile = (k) => `<button data-x="${k}"><strong>${TOOLS[k].t}</strong><span>${TOOLS[k].s}</span></button>`;
 /** Schlagzeugraster als Bild: Becken, kleine und große Trommel */
 const BEAT = `<svg class="beat" viewBox="0 0 160 66" aria-hidden="true">${['x.x.x.x.x.x.x.x.', '....x.......x...', 'x.....x.x.......'].map((r, y) => [...r].map((c, x) => `<rect x="${x * 10 + 1}" y="${y * 22 + 2}" width="7.500" height="17" rx="3" class="${c === 'x' ? 'abc'[y] : ''}"/>`).join('')).join('')}</svg>`;
+/** Zwei Leute an einer Tastatur: links blau, rechts orange */
+const FOUR = `<svg class="beat" viewBox="0 0 160 66" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<rect x="${i * 11.4 + .5}" y="14" width="10" height="50" rx="3" class="${[1, 3, 5].includes(i) ? 'a' : [8, 9, 11].includes(i) ? 'b' : 'w'}"/>`).join('')}${[0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => `<rect x="${i * 11.4 + 8}" y="14" width="6.500" height="30" rx="2" class="s"/>`).join('')}<circle cx="40" cy="5" r="4.500" class="a"/><circle cx="110" cy="5" r="4.500" class="b"/></svg>`;
 /** Passt zur gerade geschafften Lektion: nach dem ersten Mal einmal anbieten */
 const FITS = { schwarzfrei: 'free', blatt1: 'jagd', dreivier: 'metronome', cdur: 'look', pop: 'band', woerter: 'lexicon', pedal: 'pedal', zirkel: 'zirkel', leadsheet: 'new', blues12: 'band', weiter: 'papier' };
 /** Nachschlagewerk für Akkorde und Tonleitern */
 function look() {
-  const R = ['c', 'c#', 'db', 'd', 'eb', 'e', 'f', 'f#', 'gb', 'g', 'g#', 'ab', 'a', 'bb', 'b'], o = { r: 'c', k: 'a:', inv: 0 };
-  sheet(`<h2></h2><div class="bars-s"><select id="lr" aria-label="Grundton">${R.map((x) => `<option value="${x}">${nameP(rootP(x))}</option>`).join('')}</select><select id="lk" aria-label="Art"><optgroup label="Akkorde">${Object.entries(QUAL).map(([k, q]) => `<option value="a:${k}">${q.n}</option>`).join('')}</optgroup><optgroup label="Tonleitern">${Object.entries(MODES).map(([k, q]) => `<option value="s:${k}">${q.n}</option>`).join('')}</optgroup></select></div><canvas class="lookc"></canvas><div class="keysbox lookk"></div><p class="cap" id="lt"></p><div class="row"><button class="btn ghost" id="li">Umkehren</button><button class="btn" id="lh">Anhören</button></div>`, (d) => {
+  const R = ['c', 'c#', 'db', 'd', 'eb', 'e', 'f', 'f#', 'gb', 'g', 'g#', 'ab', 'a', 'bb', 'b'], o = { r: 'c', k: 'a:', inv: 0, h: 'r' };
+  sheet(`<h2></h2><div class="bars-s"><select id="lr" aria-label="Grundton">${R.map((x) => `<option value="${x}">${nameP(rootP(x))}</option>`).join('')}</select><select id="lk" aria-label="Art"><optgroup label="Akkorde">${Object.entries(QUAL).map(([k, q]) => `<option value="a:${k}">${q.n}</option>`).join('')}</optgroup><optgroup label="Tonleitern">${Object.entries(MODES).map(([k, q]) => `<option value="s:${k}">${q.n}</option>`).join('')}</optgroup></select></div><canvas class="lookc"></canvas><div class="keysbox lookk"></div><div class="look-h"></div><p class="cap" id="lt"></p><div class="row"><button class="btn ghost" id="li">Umkehren</button><button class="btn" id="lh">Anhören</button></div>`, (d) => {
     const q = (x) => d.querySelector(x); let ms = [];
     const draw = () => {
       const [t, k] = [o.k[0], o.k.slice(2)], sym = o.r[0].toUpperCase() + o.r.slice(1) + k, n = t === 'a' ? chordTones(sym, 4, o.inv % QUAL[k].iv.length) : [...scaleTones(o.r, k, 4), { ...rootP(o.r, 5), midi: midi(o.r + 5) }]; ms = n.map((x) => x.midi);
       q('h2').textContent = t === 'a' ? `${chordName(sym)} (${symText(sym)})` : `${nameP(rootP(o.r))} ${MODES[k].n}`; q('#li').hidden = t !== 'a';
       const K = new Keys(q('.lookk'), 60, Math.max(83, ...ms), { names: true }); ms.forEach((m) => K.mark(m, 'mark'));
+      // Tonleitern mit Fingersatz spielt eine Hand vor
+      const H = q('.look-h'); let seq = null; H.innerHTML = ''; if (t === 's' && MODES[k].iv.length === 7) try { seq = scaleSong(o.r, k, { hands: o.h })[o.h]; } catch { /* seltene Tonart ohne Fingersatz */ } q('.lookk').hidden = !!seq;
+      if (seq) { H.innerHTML = `<div class="seg" role="group"><button data-h="l" aria-pressed="${o.h === 'l'}">Links</button><button data-h="r" aria-pressed="${o.h === 'r'}">Rechts</button></div>`; H.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => { o.h = b.dataset.h; draw(); })); handView(H, { seq, left: o.h === 'l', bpm: 84 }); }
       q('#lt').textContent = `Töne: ${n.map(nameP).join(', ')}`; warm(ms);
       requestAnimationFrame(() => q('.lookc').isConnected && snippet(q('.lookc'), { notes: t === 'a' ? n.map(write).join('+') + ':4' : n.map((x) => write(x) + ':1').join(' '), plain: true }));
     };
     q('#lk').value = o.k; q('#lr').onchange = (e) => { o.r = e.target.value; o.inv = 0; draw(); }; q('#lk').onchange = (e) => { o.k = e.target.value; o.inv = 0; draw(); };
-    q('#li').onclick = () => { o.inv++; draw(); }; q('#lh').onclick = () => { stopAll(); const t = now() + .1, a = o.k[0] === 'a'; ms.forEach((m, i) => playNote(m, { t: t + i * (a ? .22 : .3), dur: a ? .3 : .35 })); if (a) ms.forEach((m) => playNote(m, { t: t + ms.length * .22 + .15, dur: 1.4, vel: .5 })); };
+    q('#li').onclick = () => { o.inv++; draw(); }; q('#lh').onclick = () => { stopAll(); const hb = q('.hv-b'); if (hb) return hb.click(); const t = now() + .1, a = o.k[0] === 'a'; ms.forEach((m, i) => playNote(m, { t: t + i * (a ? .22 : .3), dur: a ? .3 : .35 })); if (a) ms.forEach((m) => playNote(m, { t: t + ms.length * .22 + .15, dur: 1.4, vel: .5 })); };
     draw();
   });
 }

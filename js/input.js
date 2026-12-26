@@ -82,7 +82,7 @@ export const input = {
   onPedal(fn) { feet.add(fn); return () => feet.delete(fn); },
   quiet(sec) { quietUntil = Math.max(quietUntil, now() + sec); },
 
-  /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi) } */
+  /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi) }. keep: ein falscher Ton verwirft den Griff nicht (zwei Leute) */
   expect(midis, cb) {
     want = { midis, left: new Set(midis), ...cb }; this.turn++;
     if (listener) { listener.octaveFree = !store.d.settings.strict; listener.expect(midis); }
@@ -102,12 +102,13 @@ function press(midi, src, down, vel = null) {
   taps.forEach((f) => f(now(), src));
   if (!want) return;
   const strict = store.d.settings.strict, w = want;
-  const m = [...w.left].find((x) => x === midi || (!strict && pcOf(x) === pcOf(midi)));
+  // Erst der genaue Ton, dann die andere Oktave. Dieselbe Taste zweimal zählt nicht für zwei Töne
+  const m = w.left.has(midi) ? midi : w.got?.has(midi) ? undefined : [...w.left].find((x) => !strict && pcOf(x) === pcOf(midi));
   if (m === undefined) {
-    if (!w.midis.some((x) => pcOf(x) === pcOf(midi))) { w.left = new Set(w.midis); w.vel = null; w.wrong?.(midi, src); }
+    if (!w.midis.some((x) => pcOf(x) === pcOf(midi))) { if (!w.keep) { w.left = new Set(w.midis); w.vel = w.got = null; } w.wrong?.(midi, src); }
     return;
   }
-  w.left.delete(m); if (vel !== null) (w.vel ||= new Map()).set(m, vel);
+  w.left.delete(m); (w.got ||= new Set()).add(midi); if (vel !== null) (w.vel ||= new Map()).set(m, vel);
   if (w.left.size) return w.part?.(m);
   want = null; w.hit(now(), src, w.vel);
 }
