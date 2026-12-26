@@ -50,6 +50,15 @@ export function lite(o) {
   const { notes, rests, bars, hands, id, ...head } = o;
   return { ...build(out, bars, head), id: id + '~' };
 }
+/** Vorzeichen nach dem Verschieben um n Halbtöne */
+export const keyAfter = (key, n) => { if (!n) return key || 0; const k = ((((key || 0) + 7 * n + 5) % 12) + 12) % 12 - 5; return k; };
+/** Ganzes Stück verschieben. Die Notennamen richten sich nach der neuen Tonart */
+export function shift(o, n) {
+  const key = keyAfter(o.key, n), src = o.src && { r: o.src.r.map(([d, m]) => [d, m.map((x) => x + n)]), l: o.src.l.map(([d, m]) => [d, m.map((x) => x + n)]) };
+  return { ...o, key, ...(src ? { src } : {}), notes: o.notes.map(([t, d, m, , , , h, , b, tie]) => { const p = parsePitch(spell(m + n, key)); return [t, d, m + n, p.letter, p.acc, p.oct, h, 0, b, tie]; }) };
+}
+/** Kürzester Weg zur Tonart mit den wenigsten Vorzeichen */
+export const easiest = (o) => [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, 6].reduce((a, n) => (Math.abs(keyAfter(o.key, n)) < Math.abs(keyAfter(o.key, a)) ? n : a), 0);
 /** Woran sich Schwierigkeit ablesen lässt, aus einem übersetzten Stück */
 export function traits(c) {
   const ns = c.notes.filter((n) => !n.tied), s = 60 / (c.song.bpm || 80), by = { r: new Map(), l: new Map() };

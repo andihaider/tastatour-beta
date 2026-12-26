@@ -5,6 +5,7 @@ import { SONGS3 } from './songs3.js';
 import { SONGS4 } from './songs4.js';
 import { SONGS5 } from './songs5.js';
 import { SONGS6 } from './songs6.js';
+import { SONGS7 } from './songs7.js';
 import { compile } from './theory.js';
 import { lite, gauge } from './arrange.js';
 import { store } from './store.js';
@@ -142,7 +143,7 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6, ...SONGS7);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen
 const SHAPE = { 'c3+e3+g3': 'C', 'b2+d3+g3': 'G', 'c3+e3+a3': 'Am', 'c3+f3+a3': 'F' };
@@ -158,6 +159,8 @@ const cacheLite = new Map();
 export const hardness = (s) => (s.hard ??= gauge(compile(s)));
 export const hardText = (s) => (hardness(s) > 16 ? 'Schwerer als Stufe 16' : `Etwa Stufe ${hardness(s)}`);
 const cacheOwn = new Map();
+/** Nach einer Änderung an eigenen Noten die gemerkte Fassung vergessen */
+export const forget = (id) => { cacheOwn.delete(id); cacheOwn.delete(id + '~'); cacheLite.delete(id + '~'); };
 function ownSong(o) { if (!cacheOwn.has(o.id)) cacheOwn.set(o.id, { ...o, r: o.hands.includes('r') ? '-' : undefined, l: o.hands.includes('l') ? '-' : undefined, own: true, data: () => inflate(o) }); return cacheOwn.get(o.id); }
 function inflate(o) {
   const notes = o.notes.map(([t, dur, m, letter, acc, oct, hand, finger, bar, tie]) => ({ t, dur, midi: m, p: { midi: m, letter, acc, oct }, hand, finger, bar, tie: !!tie })), bars = o.bars.map(([start, len]) => ({ start, len }));

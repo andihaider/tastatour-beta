@@ -8,6 +8,16 @@ import { store } from './store.js';
 import { icon, wake, toast } from './ui.js';
 import { answer } from './fx.js';
 
+/** Was der Anschlag verrät: Melodie über der Begleitung, laut und leise wie notiert, gleichmäßig. null: zu wenig gehört */
+export function feel(vels, c, hands) {
+  if (!vels || vels.length < 12) return null; const avg = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1), of = (h) => vels.filter((x) => x.n.hand === h).map((x) => x.v), mid = avg(vels.map((x) => x.v)), sd = Math.sqrt(avg(vels.map((x) => (x.v - mid) ** 2)));
+  if (sd < .012) return null; // Keyboard ohne Anschlagdynamik
+  if (hands === 'b') { const r = of('r'), l = of('l'), d = avg(r) - avg(l); if (r.length > 5 && l.length > 5) { if (d < -.03) return { ok: false, t: 'Deine linke Hand war lauter als die Melodie. Spiel links leiser, dann singt die rechte.' }; if (d > .07) return { ok: true, t: 'Die Melodie war schön über der Begleitung zu hören.' }; } }
+  const L = vels.filter((x) => x.n.loud !== undefined), hi = L.length ? Math.max(...L.map((x) => x.n.loud)) : 0, lo = L.length ? Math.min(...L.map((x) => x.n.loud)) : 0;
+  if (hi - lo > .2) { const f = L.filter((x) => x.n.loud > lo + (hi - lo) * .7).map((x) => x.v), p = L.filter((x) => x.n.loud < lo + (hi - lo) * .3).map((x) => x.v); if (f.length > 3 && p.length > 3) { const d = avg(f) - avg(p); return d > .1 ? { ok: true, t: 'Laut und leise waren deutlich zu unterscheiden.' } : { ok: false, t: d < -.02 ? 'Laut und leise waren vertauscht. Achte auf p und f unter den Noten.' : 'Da geht noch mehr Unterschied: Spiel bei p leiser und bei f kräftiger.' }; } }
+  if (hands !== 'b') { const i = vels.slice(1).map((x, k) => Math.abs(x.v - vels[k].v)); if (avg(i) > .16) return { ok: false, t: 'Manche Töne kamen viel lauter als andere. Lass die Finger nah an den Tasten.' }; if (avg(i) < .05) return { ok: true, t: 'Sehr gleichmäßiger Anschlag.' }; }
+  return null;
+}
 let turned = false; // Dreh-Hinweis nur einmal pro Sitzung
 
 /**
@@ -112,7 +122,7 @@ export class Player {
     this.say(this.names || this.paper ? '' : 'Lies die Note');
     if (this.el.skip) this.el.skip.hidden = true;
     input.expect(e.notes.map((n) => n.midi), {
-      hit: (t) => this.advance(t),
+      hit: (t, src, vel) => { this.touch(e, vel); this.advance(t); },
       part: (m) => this.keys.flash(m, 'ok', 500),
       wrong: (m) => { this.err(e); this.slip(e, m); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
     });
@@ -144,7 +154,7 @@ export class Player {
       if (t > T - tol && this.armed !== e) {
         this.armed = e;
         input.expect(e.notes.map((n) => n.midi), {
-          hit: (at) => {
+          hit: (at, src, vel) => { this.touch(e, vel);
             const off = at - T; e.notes.forEach((n) => { this.state.set(n, 'ok'); this.keys.flash(n.midi, 'ok', 200); });
             this.offsets.push(off); this.offs.set(e, off); this.hits++; this.i++; this.streak(true); const o = off - lag; this.spark(e, Math.abs(o) < .07 ? 'Perfekt' : o < 0 ? 'Etwas früh' : 'Etwas spät');
           },
@@ -154,6 +164,8 @@ export class Player {
       break;
     }
   }
+  /** Anschlagstärke je Ton merken, nur mit MIDI-Keyboard bekannt */
+  touch(e, vel) { if (vel) for (const n of e.notes) if (vel.has(n.midi)) (this.vels ||= []).push({ n, v: vel.get(n.midi) }); }
   streak(ok) { this.row = ok ? (this.row || 0) + 1 : 0; this.best = Math.max(this.best || 0, this.row); answer(this.root, ok, null, true); }
   /** Funken an der Taste und Trefferwort */
   spark(e, word) {
@@ -270,7 +282,7 @@ export class Player {
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
     const lag = input.micOn() ? store.d.settings.lag : 0;
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - (input.micOn() ? store.d.settings.lag : 0), hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, from: this.from, to: this.to, bars: this.c.bars, song: this.song,
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - (input.micOn() ? store.d.settings.lag : 0), hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: feel(this.vels, this.c, this.hands), from: this.from, to: this.to, bars: this.c.bars, song: this.song,
       notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
   stop() { this.dead = true; document.removeEventListener('visibilitychange', this.onHide); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }

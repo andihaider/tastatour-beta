@@ -2,7 +2,8 @@
 import { store, dayKey, daysAgo, minutesOn } from './store.js';
 import { LESSONS } from './course.js';
 import { scaleSong, arpSong, chromSong, hanon, rhythmStep, pick } from './gen.js';
-import { tonicOf } from './theory.js';
+import { tonicOf, compile } from './theory.js';
+import { activePlan } from './parts.js';
 import { songById, hardness } from './songs.js';
 
 // ——— Leitern: jede Fähigkeit hat 16 Stufen, die Aufgaben entstehen jedes Mal neu
@@ -72,17 +73,23 @@ export const nextLesson = () => openLessons()[0];
 const age = (day) => (day ? Math.round((new Date(dayKey() + 'T12:00') - new Date(day + 'T12:00')) / 864e5) : 6);
 export const dueSong = () => Object.entries(store.d.songs).filter(([id, s]) => s.due && s.due <= dayKey() && songById(id)).sort((a, b) => (a[1].due < b[1].due ? -1 : 1))[0]?.[0] || Object.entries(store.d.songs).filter(([id, s]) => s.stars < 3 && s.day !== dayKey() && songById(id)).sort((a, b) => (a[1].day < b[1].day ? -1 : 1))[0]?.[0];
 export function plan() {
-  const d = store.d; if (d.plan) d.plan.items = d.plan.items.filter((i) => (i.k !== 'song' || songById(i.id)) && (i.k !== 'spot' || songById(i.spot.id))); if (d.plan?.day === dayKey() && d.plan.goal === d.settings.goal) return d.plan;
+  const d = store.d; if (d.plan) d.plan.items = d.plan.items.filter((i) => ((i.k !== 'song' && i.k !== 'part') || songById(i.id)) && (i.k !== 'spot' || (songById(i.spot.id) && i.spot.b < compile(songById(i.spot.id)).bars))); if (d.plan?.day === dayKey() && d.plan.goal === d.settings.goal) return joinPart(d.plan);
   const g = d.settings.goal, n = g <= 5 ? 2 : g <= 10 ? 3 : g <= 15 ? 4 : g <= 20 ? 5 : 6, items = [], song = dueSong(), ready = SKILLS.filter((s) => lessonDone(s.need));
   const avg = ready.reduce((a, s) => a + skillOf(s.id).lv / s.max, 0) / (ready.length || 1);
   const sorted = ready.map((s) => ({ id: s.id, w: age(skillOf(s.id).day) + (avg - skillOf(s.id).lv / s.max) * 20 + (s.id === 'blatt' ? .5 : 0) - (s.id === 'frei' ? 1.5 : 0) })).sort((a, b) => b.w - a.w);
-  const les = nextLesson() ? 1 : 0, spot = (d.spots || []).find((x) => x.due <= dayKey() && songById(x.id)), rep = song && !spot && n > 2 ? 1 : 0, sk = sorted.slice(0, Math.max(0, n - les - rep - (spot ? 1 : 0))).map((s) => ({ k: 'skill', id: s.id }));
+  const les = nextLesson() ? 1 : 0, spot = (d.spots || []).find((x) => x.due <= dayKey() && songById(x.id) && x.b < compile(songById(x.id)).bars), part = activePlan(songById, compile), rep = song && !spot && n > (part ? 3 : 2) ? 1 : 0, sk = sorted.slice(0, Math.max(0, n - les - rep - (spot ? 1 : 0) - (part ? 1 : 0))).map((s) => ({ k: 'skill', id: s.id }));
   const warm = sk.findIndex((s) => s.id === 'technik'); if (warm > 0) sk.unshift(...sk.splice(warm, 1));
-  if (spot) items.push({ k: 'spot', id: spot.id + ':' + spot.a, spot }); else if (sk.length) items.push(sk.shift()); if (les) items.push({ k: 'lesson' }); items.push(...sk); if (rep) items.push({ k: 'song', id: song });
+  if (spot) items.push({ k: 'spot', id: spot.id + ':' + spot.a, spot }); else if (sk.length) items.push(sk.shift()); if (part) items.push({ k: 'part', id: part }); if (les) items.push({ k: 'lesson' }); items.push(...sk); if (rep) items.push({ k: 'song', id: song });
   const openL = LESSONS.filter((l) => l.stage >= d.passed && !d.lessons[l.id]).length; while (items.length < Math.min(n, 3) && items.filter((i) => i.k === 'lesson').length < openL) items.push({ k: 'lesson' });
   // Tagesziel geändert: Erledigtes bleibt erledigt
   if (d.plan?.day === dayKey()) { const old = d.plan.items.filter((i) => i.done), rest = items.filter((i) => !old.some((o) => o.k === i.k && o.id === i.id)); items.length = 0; items.push(...old, ...rest.slice(0, Math.max(0, n - old.length))); }
   d.plan = { day: dayKey(), goal: g, items, bonus: d.plan?.day === dayKey() && d.plan.bonus }; store.save(); return d.plan;
+}
+/** Heute einen Übeplan begonnen: Er kommt gleich in den Tagesplan, statt eines noch offenen Blocks */
+function joinPart(p) {
+  if (p.items.some((i) => i.k === 'part')) return p; const id = activePlan(songById, compile); if (!id) return p;
+  const at = p.items.findIndex((i) => !i.done && i.k === 'song'), k = at >= 0 ? at : p.items.findLastIndex((i) => !i.done && i.k === 'skill'), it = { k: 'part', id };
+  if (k >= 0) p.items[k] = it; else if (p.items.some((i) => !i.done)) p.items.push(it); else return p; store.save(); return p;
 }
 /** Block abhaken; true, wenn damit alles erledigt ist (einmal am Tag) */
 export function tick(k, id) {
@@ -112,7 +119,7 @@ export function questsDone() {
   const l = out.map((q) => [15, q.t]); if (out.length && store.d.quest.done.length === 3) l.push([30, 'Alle drei Tagesaufgaben']); return l;
 }
 /** Weg zum Wunschlied: Lektionen bis zum Ziel */
-export const GOALS = [['jingle', 'Jingle Bells mit Bass'], ['geburtstag', 'Happy Birthday'], ['elise', 'Für Elise'], ['blaumontag', 'Einen eigenen Blues'], ['korobeiniki', 'Korobeiniki'], ['entertainer', 'The Entertainer'], ['turca', 'Mozart: Alla turca'], ['lichtjahre', 'Lichtjahre, wie im Kino'], ['mondschein', 'Die Mondschein\u00adsonate']];
+export const GOALS = [['jingle', 'Jingle Bells mit Bass'], ['geburtstag', 'Happy Birthday'], ['elise', 'Für Elise'], ['blaumontag', 'Einen eigenen Blues'], ['korobeiniki', 'Korobeiniki'], ['entertainer', 'The Entertainer'], ['turca', 'Mozart: Alla turca'], ['lichtjahre', 'Lichtjahre, wie im Kino'], ['mondschein', 'Die Mondschein\u00adsonate'], ['horizont', 'Am Horizont, großes Kino']];
 export function goalWay() {
   const w = store.d.goal?.startsWith('own-') && songById(store.d.goal);
   if (w) { const to = Math.min(16, hardness(w)); return { title: w.title, id: w.id, left: LESSONS.filter((x) => x.stage < to && x.stage >= store.d.passed && !store.d.lessons[x.id]).length }; }

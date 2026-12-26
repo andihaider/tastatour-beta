@@ -46,7 +46,7 @@ export const input = {
     if (!navigator.requestMIDIAccess) throw new Error('midi');
     midiAccess ||= await navigator.requestMIDIAccess();
     const bind = () => midiAccess.inputs.forEach((i) => (i.onmidimessage = ({ data: [s, n, v] }) => {
-      if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true);
+      if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true, v / 127);
       else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) press(n, 'midi', false);
     }));
     midiAccess.onstatechange = bind; bind();
@@ -77,7 +77,7 @@ export const input = {
   tap(t = now()) { this.lastActive = now(); taps.forEach((f) => f(t, 'touch')); },
 };
 
-function press(midi, src, down) {
+function press(midi, src, down, vel = null) {
   heard.forEach((f) => f({ midi, src, down, level: down ? 1 : 0 }));
   if (!down) return;
   input.lastActive = now();
@@ -86,12 +86,12 @@ function press(midi, src, down) {
   const strict = store.d.settings.strict, w = want;
   const m = [...w.left].find((x) => x === midi || (!strict && pcOf(x) === pcOf(midi)));
   if (m === undefined) {
-    if (!w.midis.some((x) => pcOf(x) === pcOf(midi))) { w.left = new Set(w.midis); w.wrong?.(midi, src); }
+    if (!w.midis.some((x) => pcOf(x) === pcOf(midi))) { w.left = new Set(w.midis); w.vel = null; w.wrong?.(midi, src); }
     return;
   }
-  w.left.delete(m);
+  w.left.delete(m); if (vel !== null) (w.vel ||= new Map()).set(m, vel);
   if (w.left.size) return w.part?.(m);
-  want = null; w.hit(now(), src);
+  want = null; w.hit(now(), src, w.vel);
 }
 
 function tick() {

@@ -93,6 +93,11 @@ export function compile(song) {
   cache.set(song, c);
   return c;
 }
+/** Eigenes Stück im Speicherformat zum Zeichnen aufbereiten, ohne es zu merken */
+export function prepare(o) {
+  const bars = o.bars.map(([start, len]) => ({ start, len })), notes = o.notes.map(([t, dur, m, letter, acc, oct, hand, finger, bar, tie]) => ({ t, dur, midi: m, p: { midi: m, letter, acc, oct }, hand, finger, bar, tie: !!tie })); ties(notes); accidentals(notes, o.key || 0);
+  return { song: o, barBeats: (o.meter[0] * 4) / o.meter[1], meter: o.meter, notes, rests: o.rests.map(([t, dur, hand, bar]) => ({ t, dur, hand, bar })), bars: bars.length, end: bars.at(-1).start + bars.at(-1).len, voices: [{ bars, notes, rests: [] }] };
+}
 const LOUD = { pp: .34, p: .45, mp: .58, mf: .7, f: .86, ff: 1 };
 /** Lautstärke je Takt: "p | - | < | f". < und > führen zum nächsten Zeichen */
 function dynamics(c, str) {

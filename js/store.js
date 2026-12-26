@@ -8,7 +8,7 @@ const fresh = () => ({
   settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, lag: 0.06, view: 'help', theme: 'salbei', band: 'auto', sound: 'fluegel', symbols: 'de', small: false, tune: 0 },
   hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
-  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null,
+  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {},
 });
 const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/;
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -19,6 +19,7 @@ const merge = (raw) => {
   if (o.plan && !Array.isArray(o.plan.items)) o.plan = null; if (o.quest && !plain(o.quest)) o.quest = null; if (o.did && !plain(o.did.n)) delete o.did;
   o.settings = { ...f.settings }; for (const k in raw?.settings || {}) if (!(k in f.settings) || same(f.settings[k], raw.settings[k])) o.settings[k] = raw.settings[k];
   for (const k of ['lessons', 'songs', 'notes', 'skills']) for (const x in o[k]) if (!plain(o[k][x])) delete o[k][x];
+  for (const x in o.parts) if (!plain(o.parts[x]) || !plain(o.parts[x].s) || !plain(o.parts[x].j)) delete o.parts[x]; else for (const y in o.parts[x].s) if (!Number.isFinite(o.parts[x].s[y]?.n)) delete o.parts[x].s[y];
   for (const k of ['days', 'xpDays', 'hunt']) for (const x in o[k]) if (!Number.isFinite(o[k][x]) || (k !== 'hunt' && !DAY.test(x))) delete o[k][x];
   if (o.saved && !DAY.test(o.saved)) delete o.saved;
   return o;
