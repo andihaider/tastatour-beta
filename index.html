@@ -25,7 +25,11 @@
 setTimeout(function () {
   var a = document.getElementById('app'); if (a.children.length) return;
   a.innerHTML = '<div style="padding:80px 28px;text-align:center"><h1>Das dauert zu lange</h1><p style="margin:14px 0 24px">Dein Fortschritt ist sicher. Lade die App einmal frisch.</p><button class="btn">Neu laden</button></div>';
-  a.querySelector('button').onclick = function () { var go = function () { location.reload(); }; if (!window.caches || !navigator.onLine) return go(); caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf('tastatour-') === 0; }).map(function (x) { return caches.delete(x); })); }).then(go, go); };
+  // Erst wenn das Netz wirklich da ist, den alten Stand wegräumen. Sonst liefe die App offline gar nicht mehr
+  a.querySelector('button').onclick = function () {
+    var go = function () { location.reload(); }, sw = navigator.serviceWorker; if (!window.caches || !sw) return go();
+    fetch('sw.js?frisch=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return sw.getRegistration(); }).then(function (r) { return r && r.unregister(); }).then(function () { return caches.keys(); }).then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf('tastatour-') === 0; }).map(function (x) { return caches.delete(x); })); }).then(go, go);
+  };
 }, 12000);
 </script>
 </body>

@@ -27,7 +27,7 @@ export const onBreak = (f) => (broke = f);
 /** Einmal je Sekunde: Läuft die Audio-Uhr wirklich? Manche iPhones melden „läuft“ und stehen trotzdem */
 export function pulse() {
   if (!ctx || ctx.state !== 'running') return; still = ctx.currentTime === lastT ? still + 1 : 0; lastT = ctx.currentTime;
-  if (still === 2) ctx.suspend().then(() => ctx.resume()).catch(() => {}); else if (still === 5) broke?.();
+  if (still === 2) ctx.suspend().then(() => ctx.resume()).catch(() => {}); else if (still === 5) { still = 0; broke?.(); }
 }
 /** Verzögerung der Tonausgabe in Sekunden, zum Beispiel bei Bluetooth-Kopfhörern */
 export const outLag = () => { const x = ctx?.outputLatency; return x > .04 && x < 2 ? Math.min(.35, x) : 0; };

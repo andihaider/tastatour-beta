@@ -38,7 +38,7 @@ export function crux(c) {
   return { bar: at, hand: score[at].l > score[at].r ? 'l' : 'r' };
 }
 /** Liste der Anforderungen: { id, title, text, bar, lesson } in der Reihenfolge des Lernpfads */
-export function needs(c) {
+function scan(c) {
   const song = c.song, out = [], add = (id, bar, title, text, lesson) => out.push({ id, bar, title, text, lesson }), s = 60 / (song.bpm || 80), ns = c.notes.filter((n) => !n.tied), G = { r: grips(c, 'r'), l: grips(c, 'l') }, all = [...G.r, ...G.l].sort((a, b) => a.t - b.t), key = song.key || 0, off = c.voices[0].bars[0].len < c.barBeats - .01 ? c.voices[0].bars[0].len : 0, compound = c.meter[1] === 8 && c.meter[0] % 3 === 0;
   const first = (l, f, min = 1) => { const m = l.filter(f); return m.length >= min ? m[0].bar : -1; }, span = (g) => Math.max(...g.n.map((n) => n.midi)) - Math.min(...g.n.map((n) => n.midi)), third = (d) => near(d, 1 / 3) || near(d, 1 / 6) || near(d, 2 / 3);
   let b;
@@ -69,10 +69,15 @@ export function needs(c) {
   // Drei gegen zwei: Triolen in einer Hand, gerade Achtel oder Sechzehntel in der anderen, im selben Schlag
   if (!compound) { const beat = (h, f2) => new Set(G[h].filter((g) => f2(frac(g.t - off))).map((g) => Math.floor(g.t - off + 1e-3))), t3 = (x) => near(x, 1 / 3) || near(x, 2 / 3), t2 = (x) => near(x, .5) || near(x, .25) || near(x, .75); for (const [x, y] of ['rl', 'lr']) { const e = beat(y, t2), hit = [...beat(x, t3)].filter((k) => e.has(k)); if (hit.length > 1) { const t = hit[0] + off; add('drei2', c.voices[0].bars.findIndex((q) => q.start + q.len > t + 1e-3), 'Zwei gegen drei', 'Die Hände teilen den Schlag verschieden auf. Lern sie einzeln, bis beide von allein laufen.', 'zweidrei'); break; } } }
   // Zwei Stimmen in einer Hand: ein Ton klingt weiter, während darunter andere kommen
-  const poly = (h) => { const l = c.notes.filter((n) => n.hand === h && !n.tied); return l.filter((n) => l.some((m) => m.t < n.t - .02 && m.t + (m.full || m.dur) > n.t + .1 && m.midi !== n.midi && n.t - m.t < 8)); }, p = [...poly('r'), ...poly('l')].sort((x, y) => x.t - y.t);
+  const poly = (h) => { const l = c.notes.filter((n) => n.hand === h && !n.tied); let a = 0; return l.filter((n, i) => { while (n.t - l[a].t >= 8) a++; for (let k = a; k < i; k++) { const m = l[k]; if (m.t < n.t - .02 && m.t + (m.full || m.dur) > n.t + .1 && m.midi !== n.midi) return true; } return false; }); }, p = [...poly('r'), ...poly('l')].sort((x, y) => x.t - y.t);
   if (p.length > 5) add('stimmen', p[0].bar, 'Zwei Stimmen in einer Hand', 'Ein Ton bleibt liegen, während andere Finger weiterspielen. Hör auf den langen.', 'stimmen');
   if (c.bars >= 40) add('lang', 0, `${c.bars} Takte lang`, 'Lern es in Abschnitten und fang auch mal hinten an.', 'langstueck');
-  const idx = (l) => LESSONS.findIndex((x) => x.id === l); return out.map((x) => ({ ...x, bar: Math.max(0, x.bar), stage: LESSONS[idx(x.lesson)].stage + 1, done: lessonDone(x.lesson), i: idx(x.lesson) })).sort((x, y) => x.i - y.i);
+  return out;
+}
+const known = new WeakMap(), idx = (l) => LESSONS.findIndex((x) => x.id === l);
+/** Was ein Stück verlangt, in der Reihenfolge des Lernpfads. Die Suche läuft je Stück nur einmal */
+export function needs(c) {
+  if (!known.has(c)) known.set(c, scan(c)); return known.get(c).map((x) => ({ ...x, bar: Math.max(0, x.bar), stage: LESSONS[idx(x.lesson)].stage + 1, done: lessonDone(x.lesson), i: idx(x.lesson) })).sort((x, y) => x.i - y.i);
 }
 /** Drei kurze Schritte: Tonart in die Finger, Akkorde des Stücks, schwerste Stelle langsam */
 export function warmup(song) {

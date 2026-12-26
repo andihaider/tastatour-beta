@@ -1,6 +1,6 @@
 // Bildschirme und Navigation
 import { store, addSeconds, minutesOn, daysAgo, streak, strength, dayKey, BADGES, newBadges, bump } from './store.js';
-import { SKILLS, skillById, skillOf, rateSkill, lessonDone, award, xpBar, rank, THEMES, SOUNDS, GOALS, levelFor, plan, tick, schedule, nextLesson, openLessons, stageNow, quests, questsDone, goalWay, fresh, freshToday, breakDays, dueSong, dueSongs } from './game.js';
+import { SKILLS, skillById, skillOf, rateSkill, lessonDone, award, xpBar, rank, THEMES, SOUNDS, GOALS, levelFor, plan, tick, tickAny, schedule, nextLesson, openLessons, stageNow, quests, questsDone, goalWay, fresh, freshToday, breakDays, dueSong, dueSongs } from './game.js';
 import { takes, dropTake, dropTakes } from './concert.js';
 import { importScore } from './import.js';
 import { STAGES, LESSONS } from './course.js';
@@ -34,7 +34,7 @@ setInterval(() => { if (busy && !document.hidden && now() - input.lastActive < 4
 
 const TABS = [['lernen', 'Lernen', 'path'], ['lieder', 'Lieder', 'note'], ['ueben', 'Training', 'target'], ['ich', 'Ich', 'me']];
 function shell(html) {
-  busy = false; leave(); wake(false); input.clear(); stopAll(); hush();
+  busy = false; micOk(); leave(); wake(false); input.clear(); stopAll(); hush();
   app.className = 'home ' + tab;
   app.innerHTML = `<div class="view">${html}</div><nav>${TABS.map(([id, t, i]) => `<button data-t="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
   $$('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render(); }));
@@ -185,7 +185,7 @@ function lesson(l) {
     else {
       store.d.lessons[l.id] = { stars: Math.max(n, store.d.lessons[l.id]?.stars || 0), day: dayKey() };
       if (l.exam) store.d.passed = Math.max(store.d.passed, l.stage + 1); if (first) fresh(l.title); if (!l.exam) { if (avg < .65) store.d.redo[l.id] = dayKey(daysAgo(-2)); else delete store.d.redo[l.id]; } bump('lesson'); store.save(); bounced = first ? l.id : null;
-      const plus = (first ? tick('lesson', l.title) : tick('again', l.id) || tick('lesson', l.title)) ? [[40]] : []; gain = reward(l.exam ? (first ? 120 : 30) : (first ? 15 + l.steps.length * 5 : 10 + l.steps.length * 2) * (.5 + avg / 2), 'l' + l.id, plus);
+      const plus = (first ? tick('lesson', l.title) : tickAny(['again', l.id], ['lesson', l.title])) ? [[40]] : []; gain = reward(l.exam ? (first ? 120 : 30) : (first ? 15 + l.steps.length * 5 : 10 + l.steps.length * 2) * (.5 + avg / 2), 'l' + l.id, plus);
     }
     const T = [['Punkte', reward.sum, '', 'y'], ...(scores.length ? [['Genauigkeit', Math.round(avg * 100), '\u00a0%', 'g']] : []), ...(root.run.best > 2 ? [['Beste Serie', root.run.best, '', 'r']] : [])];
     box.className = 'step result fin';
@@ -313,7 +313,7 @@ function songPage(song, back = render) {
   const c = compile(song), x = store.d.songs[song.id], two = song.r && song.l, etude = ETUDES.includes(song), long = !etude && c.bars > 7 && sections(c).length > 1;
   const easy = song.level === 1, AIM = [['In Ruhe', 'Die App wartet auf dich', { mode: 'wait', view: store.d.settings.view }], ['Im Takt', `Mit Klick, ${Math.min(100, Math.max(70, (x?.best || 0) + 10))} %`, { mode: 'tempo', speed: Math.min(100, Math.max(70, (x?.best || 0) + 10)), view: store.d.settings.view }], ['Volles Tempo', easy ? '100 % und Klick' : '100 %, nur Noten', { mode: 'tempo', speed: 100, view: easy ? store.d.settings.view : 'sheet' }]];
   const o = { hands: two ? 'b' : song.r ? 'r' : 'l', aim: Math.min(2, x?.stars || 0), speed: 70, from: 0, to: c.bars - 1 }, more = { open: false }; Object.assign(o, AIM[o.aim][2]);
-  busy = false; app.className = 'full';
+  busy = false; micOk(); app.className = 'full';
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${o[k] === v}">${t}</button>`).join('')}</div>`;
   const planB = () => `<button class="planb" data-plan>${icon('target')}<span><strong>In Abschnitten lernen</strong>${planText(song)}</span>${icon('next')}</button>`;
   const planN = () => (etude ? '' : `<button class="planb quiet" data-need>${icon('gem')}<span><strong>Was brauche ich dafür?</strong>${needText(sized(song))}</span>${icon('next')}</button>`);
@@ -354,7 +354,7 @@ function songPage(song, back = render) {
       const part = o.from > 0 || o.to < c.bars - 1, box = Object.assign(document.createElement('div'), { className: 'step' }); root.append(box);
       const base = { song: sized(song), hands: mode === 'listen' && two ? 'b' : o.hands, mode, view: mode === 'listen' ? 'help' : o.view, speed: mode === 'wait' ? 1 : mode === 'listen' ? .9 : o.speed / 100, flow: true, ...(part ? { from: o.from, to: o.to } : {}) };
       if (mode === 'listen') { const { Player } = await import('./play.js'); return new Player(box, { ...base, onExit: again, onEnd: again }); }
-      await practise(box, base, { exit: again, onResult: (r) => { const saved = part ? {} : saveSong(song, r) || {}, bonus = !part && r.acc >= .2 && (tick('song', song.id) || tick('part', song.id)); reward(12 * r.acc, 'g' + song.id, bonus ? [[40]] : []); saved.points = reward.sum + (saved.gain || 0) * 25; return saved; } });
+      await practise(box, base, { exit: again, onResult: (r) => { const saved = part ? {} : saveSong(song, r) || {}, bonus = !part && r.acc >= .2 && tickAny(['song', song.id], ['part', song.id]); reward(12 * r.acc, 'g' + song.id, bonus ? [[40]] : []); saved.points = reward.sum + (saved.gain || 0) * 25; return saved; } });
       if (root.isConnected) closing(box, again);
     });
   };
@@ -605,7 +605,7 @@ function placement() {
       if (at > old) SKILLS.forEach((k) => { if (k.id !== 'frei' && lessonDone(k.need)) { const s = skillOf(k.id); s.lv = Math.max(s.lv, Math.min(k.max, at - 1)); s.best = Math.max(s.best || 1, s.lv); } });
       store.save(); const st = Math.min(store.d.passed, STAGES.length - 1), nb = box.cloneNode(false); box.replaceWith(nb); box = nb; root.run.set(1); box.className = 'step result';
       box.innerHTML = `<div class="txt big mid">${toni(at ? 'jubel' : 'froh', 'hop')}<small>Einstufung</small><h2>Du startest auf Stufe ${st + 1}</h2><p>${STAGES[st].title}: ${STAGES[st].text}. ${st ? 'Alles davor ist offen, falls du etwas auffrischen willst.' : 'Das ist der beste Ort zum Anfangen.'}</p><div class="parts">${CHECK.map(([t], i) => `<div class="${i < at ? '' : 'later'}"><span>${t}</span><em>${i < at ? icon('check') : '–'}</em></div>`).join('')}</div></div><div class="foot"><button class="btn" data-e>Los geht’s</button></div>`;
-      if (at) { confetti(root, 60); fanfare(2); } $('[data-e]', box).onclick = () => { stopAll(); tab = 'lernen'; exit(); };
+      if (at) { confetti(root, 60); fanfare(2); } $('[data-e]', box).onclick = $('.top .ic', root).onclick = () => { stopAll(); tab = 'lernen'; exit(); };
     };
     $('.top .ic', root).onclick = end;
     box.innerHTML = `<div class="txt big">${toni('froh')}<small>Einstufung</small><h2>Zeig mal, was du kannst</h2><p>Bis zu ${CHECK.length} kurze Aufgaben, sie werden immer schwerer. Sobald etwas nicht mehr sitzt, fängt dort dein Lernpfad an.</p></div><div class="foot"><button class="btn">Test starten</button></div>`;
@@ -658,20 +658,25 @@ document.addEventListener('visibilitychange', async () => {
   micAsk();
 });
 function micAsk() {
-  const b = Object.assign(document.createElement('button'), { className: 'again-mic', textContent: 'Mikrofon war aus. Tippen zum Weiterspielen.' });
+  const b = Object.assign(document.createElement('button'), { className: 'again-mic', textContent: 'Mikrofon war aus. Tippen zum Einschalten.' });
   document.querySelector('.again-mic')?.remove(); document.body.append(b); b.onclick = async () => { if (!(await input.wakeUp())) toast('Das Mikrofon ist nicht freigegeben.'); b.remove(); };
 }
+function micOk() { document.querySelector('.again-mic:not(.two)')?.remove(); }
+input.onFound = micOk;
 // Mikrofon oder Keyboard fällt mitten im Spiel aus: anhalten und Bescheid sagen
 input.onLost = () => { if (!busy) return; dispatchEvent(new Event('halt')); micAsk(); };
 input.onGone = () => { if (!busy || input.mode !== 'midi') return; dispatchEvent(new Event('halt')); toast('Dein Keyboard ist nicht mehr verbunden. Steck es wieder an, dann geht es weiter.'); };
-// Zurück-Geste auf Android: nicht gleich die ganze App verlassen. Beim Spielen erst anhalten, dann beenden
-const guard = () => { if (!history.state?.tt) history.pushState({ tt: 1 }, ''); }; let asked2 = 0;
-addEventListener('click', guard, { capture: true });
+// Zurück-Geste auf Android: nicht gleich die ganze App verlassen. Beim Spielen erst anhalten, dann beenden.
+// Jeder Tipp legt höchstens einen Schritt nach, bis drei. Schritte ohne Tipp würde Chrome beim Zurückgehen überspringen
+const deep = () => history.state?.tt || 0; let depth = deep(), asked2 = 0, byBack = false;
+addEventListener('click', () => { if (!byBack && deep() < 3) history.pushState({ tt: (depth = deep() + 1) }, ''); }, { capture: true });
 addEventListener('popstate', () => {
-  const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) { d.close(); return guard(); }
-  if (app.classList.contains('home')) { if (tab !== 'lernen') { tab = 'lernen'; render(); guard(); } return; }
-  const out = $('.play header .ic, .top .ic'), playing = $('.play, .rhythm, .rec'); if (playing && Date.now() - asked2 > 4000) { asked2 = Date.now(); dispatchEvent(new Event('halt')); toast('Noch einmal zurück beendet die Übung.'); return guard(); }
-  if (out) { out.click(); guard(); }
+  const was = depth; depth = deep(); if (depth >= was) return;
+  const home = app.classList.contains('home'), d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d && home && tab === 'lernen') { if (depth) history.go(-depth); return; }
+  if (!depth) history.pushState({ tt: (depth = 1) }, '');
+  if (d) return d.close(); if (home) { tab = 'lernen'; return render(); }
+  const out = $('.play header .ic') || $('.top .ic'); if ($('.play, .rh, .rec, .hunt') && Date.now() - asked2 > 4000) { asked2 = Date.now(); dispatchEvent(new Event('halt')); return toast('Noch einmal zurück beendet die Übung.'); }
+  asked2 = 0; byBack = true; out?.click(); byBack = false;
 });
 // Zwei Fenster gleichzeitig: Nur das zuletzt benutzte darf speichern
 store.other = () => {

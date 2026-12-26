@@ -8,7 +8,7 @@ let starting = null, lost = false, stream, analyser, source, listener, buf, raf,
 let quietUntil = 0;           // eigene Töne der App nicht mithören
 let want = null;              // { midis, left:Set, hit, wrong, part }
 onChime((sec) => input.quiet(sec)); onBreak(() => { if (stream) { input.stopMic(); lost = true; input.onLost?.(); } });
-const last = new Map(); // zuletzt gedrückt je Taste: { k: Eingang und Kanal, t }
+const used = new Set(), last = new Map(); // zuletzt gedrückt je Taste: { k: Eingang und Kanal, t }
 let beat = 0;
 let offs = [];                // Abstand der letzten klaren Töne zur reinen Stimmung, in Cent
 const taps = new Set(), heard = new Set();
@@ -38,7 +38,7 @@ export const input = {
     listener = new NoteListener(ctx.sampleRate, store.d.settings.tune);
     if (want) listener.expect(want.midis);
     } catch (e) { this.stopMic(); throw e; }
-    raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick); this.onFound?.();
     return true;
   },
   stopMic() {
@@ -52,11 +52,11 @@ export const input = {
     midiAccess ||= await navigator.requestMIDIAccess();
     const bind = () => midiAccess.inputs.forEach((i) => (i.onmidimessage = ({ data: [s, n, v] }) => {
       // Manche Keyboards senden jeden Ton doppelt, auf zwei Kanälen oder Eingängen
-      if ((s & 0xf0) === 0x90 && v > 0) { const k = `${i.id}:${s & 15}`, p = last.get(n), t = now(); if (p && p.k !== k && t - p.t < .03) return; last.set(n, { k, t }); }
+      if ((s & 0xf0) === 0x90 && v > 0) { used.add(i.id); const k = `${i.id}:${s & 15}`, p = last.get(n), t = now(); if (p && p.k !== k && t - p.t < .03) return; last.set(n, { k, t }); }
       if ((s & 0xf0) === 0x90 && v > 0) press(n, 'midi', true, v / 127);
       else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) press(n, 'midi', false);
     }));
-    midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected') this.onGone?.(); }; bind();
+    midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected' && (used.has(e.port.id) || !midiAccess.inputs.size)) this.onGone?.(); }; bind();
     return midiAccess.inputs.size;
   },
   /** Gewählte Eingabe starten; bei Problemen bleibt die Bildschirmtastatur */

@@ -201,10 +201,10 @@ function jagd(root, s) {
       i++; speed = Math.max(.5, speed * .8); if (lives <= 0 || i >= N) { over = true; setTimeout(end, 1300); } else pos -= .8; // kurz Luft holen
     };
     // Handy gesperrt oder App gewechselt: anhalten, bis man wieder bereit ist
-    let held = false; const hide = () => {
-      if (!root.isConnected || over) return document.removeEventListener('visibilitychange', hide); if (!document.hidden || held) return; held = true;
+    let held = false; const rest = () => {
+      if (!root.isConnected || over) { removeEventListener('halt', rest); return document.removeEventListener('visibilitychange', hide); } if (held) return; held = true;
       const b = Object.assign(document.createElement('button'), { className: 'btn held', textContent: 'Weiter' }); q('.card').append(b); b.onclick = async () => { if (await input.wakeUp()) document.querySelector('.again-mic:not(.two)')?.remove(); held = false; };
-    }; document.addEventListener('visibilitychange', hide);
+    }, hide = () => { if (document.hidden || !root.isConnected || over) rest(); }; document.addEventListener('visibilitychange', hide); addEventListener('halt', rest);
     const loop = () => {
       if (!root.isConnected) { over = true; return; } requestAnimationFrame(loop); const t = now(), dt = Math.min(.05, t - last); last = t; if (document.hidden) return; if (!held) root.querySelector('.held')?.remove();
       const { ctx, w, h: H } = fit(cv), sp = Math.max(7, Math.min(12.5, H / 13.5)), px = Math.max(62, Math.min(120, w / 5)), x0 = headWidth(sp) + sp * 2.6; room = (w - x0) / px; pos ??= -room * .8;

@@ -168,22 +168,23 @@ function rhythm(root, s) {
     let word = '', wordT = 0, beat = -99;
     const go = (demo) => {
       const id = ++run; root.classList.add('busy'); word = ''; beat = -99; say.textContent = ''; B('s').hidden = true; st.clear(); stopAll(); off?.();
-      const start = now() + .3 + (beats * 60) / bpm, T = (b) => start + (b * 60) / bpm, tol = Math.min(.17, 60 / bpm * Math.min(.24, Math.min(...ev.map((e, i) => (ev[i + 1]?.t ?? len) - e.t)) * .48)), lag = input.micOn() ? store.d.settings.lag : outLag();
+      const start = now() + .3 + (beats * 60) / bpm, T = (b) => start + (b * 60) / bpm, tol = Math.min(.17, 60 / bpm * Math.min(.24, Math.min(...ev.map((e, i) => (ev[i + 1]?.t ?? len) - e.t)) * .48)), lag = input.micOn() ? Math.max(store.d.settings.lag, outLag()) : outLag();
       for (let b = -beats; b < len - .01; b += ck) click(T(b), Math.abs(((b % beats) + beats) % beats) < .01);
       if (demo) ev.forEach((e) => playNote(67, { t: T(e.t), dur: .25 }));
-      let extra = 0; const hit = new Set(), offs = [];
+      const halt = () => { removeEventListener('halt', halt); if (id !== run) return; run++; stopAll(); off?.(); root.classList.remove('busy'); pad.classList.remove('tick'); lab.textContent = 'Bereit?'; };
+      addEventListener('halt', halt); let extra = 0; const hit = new Set(), offs = [];
       if (!demo) off = input.onTap((t, src) => {
-        const at = t - (src === 'mic' ? lag : 0); if (at < start - .3) return;
+        const at = t - (src === 'mic' ? store.d.settings.lag : outLag()); if (at < start - .3) return;
         const e = ev.filter((x) => !hit.has(x)).sort((a, b) => Math.abs(T(a.t) - at) - Math.abs(T(b.t) - at))[0];
         if (e && Math.abs(T(e.t) - at) <= tol) { hit.add(e); const o = at - T(e.t); word = Math.abs(o) < .06 ? 'Genau' : o < 0 ? 'Etwas früh' : 'Etwas spät'; wordT = now(); offs.push(o); st.set(e.notes[0], COL.ok); } else { extra++; word = 'Zu viel'; wordT = now(); if (e) offs.push(at - T(e.t)); }
         pad.classList.add('on'); setTimeout(() => pad.classList.remove('on'), 90);
       });
       const loop = () => {
-        if (id !== run || !root.isConnected) return; const pos = ((now() - start) * bpm) / 60; draw(pos);
+        if (id !== run || !root.isConnected) return removeEventListener('halt', halt); const pos = ((now() - start) * bpm) / 60; draw(pos);
         lab.textContent = pos < 0 ? Math.max(1, Math.floor((pos + beats) / ck) + 1) : demo ? 'Hör zu' : now() - wordT < .35 ? word : 'Tippen'; const bt = Math.floor(pos / ck + 1e-3); if (bt !== beat) { beat = bt; pad.classList.remove('tick'); void pad.offsetWidth; pad.classList.add('tick'); }
         if (!demo) ev.forEach((e) => { if (!hit.has(e) && now() > T(e.t) + tol + lag + .1) st.set(e.notes[0], COL.miss); });
         if (pos < len + .3) return requestAnimationFrame(loop);
-        root.classList.remove('busy'); pad.classList.remove('tick'); if (demo) { lab.textContent = 'Bereit?'; return; }
+        removeEventListener('halt', halt); root.classList.remove('busy'); pad.classList.remove('tick'); if (demo) { lab.textContent = 'Bereit?'; return; }
         off(); const score = Math.max(0, (hit.size - extra * .5) / ev.length); best = Math.max(best, score);
         lab.textContent = score >= .8 ? 'Sitzt!' : `${hit.size} von ${ev.length} getroffen`; answer(root, score >= .8 ? true : score < .5 ? false : null, 1);
         const mean = offs.length ? offs.reduce((a, x) => a + x, 0) / offs.length : 0; say.textContent = score >= .95 ? 'Genau auf den Punkt.' : !offs.length ? 'Ich habe nichts gehört. Tipp auf die große Fläche oder spiel eine Taste.' : extra > ev.length / 2 ? 'Du hast öfter getippt, als Noten dastehen. Lange Noten nur einmal antippen und halten.' : mean < -.045 ? 'Du warst meistens etwas zu früh. Zähl laut mit und warte auf den Klick.' : mean > .045 ? 'Du warst meistens etwas zu spät. Tipp mit dem Klick, nicht danach.' : 'Die grauen Noten haben gefehlt. Zähl sie beim nächsten Mal laut mit.';

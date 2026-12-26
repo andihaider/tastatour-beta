@@ -75,27 +75,29 @@ const age = (day) => (day ? Math.round((new Date(dayKey() + 'T12:00') - new Date
 export const dueSongs = () => Object.entries(store.d.songs).filter(([id, s]) => s.due && s.due <= dayKey() && s.day !== dayKey() && songById(id)).length;
 /** Schwach geschaffte Lektion, die nach zwei Tagen noch einmal kommt */
 const redo = () => Object.entries(store.d.redo).find(([id, day]) => day <= dayKey() && store.d.lessons[id] && LESSONS.some((l) => l.id === id))?.[0];
-export const dueSong = () => Object.entries(store.d.songs).filter(([id, s]) => s.due && s.due <= dayKey() && songById(id)).sort((a, b) => (a[1].due < b[1].due ? -1 : 1))[0]?.[0] || Object.entries(store.d.songs).filter(([id, s]) => s.stars < 3 && s.day !== dayKey() && songById(id)).sort((a, b) => (a[1].day < b[1].day ? -1 : 1))[0]?.[0];
+export const dueSong = (not) => Object.entries(store.d.songs).filter(([id, s]) => id !== not && s.due && s.due <= dayKey() && songById(id)).sort((a, b) => (a[1].due < b[1].due ? -1 : 1))[0]?.[0] || Object.entries(store.d.songs).filter(([id, s]) => id !== not && s.stars < 3 && s.day !== dayKey() && songById(id)).sort((a, b) => (a[1].day < b[1].day ? -1 : 1))[0]?.[0];
 export function plan() {
   const d = store.d; if (d.plan) d.plan.items = d.plan.items.filter((i) => ((i.k !== 'song' && i.k !== 'part') || songById(i.id)) && (i.k !== 'spot' || (songById(i.spot.id) && i.spot.b < compile(songById(i.spot.id)).bars))); if (d.plan?.day === dayKey() && d.plan.goal === d.settings.goal) return joinPart(d.plan);
-  const g = d.settings.goal, n = g <= 5 ? 2 : g <= 10 ? 3 : g <= 15 ? 4 : g <= 20 ? 5 : 6, items = [], song = dueSong(), ready = SKILLS.filter((s) => lessonDone(s.need));
+  const g = d.settings.goal, n = g <= 5 ? 2 : g <= 10 ? 3 : g <= 15 ? 4 : g <= 20 ? 5 : 6, items = [], part = activePlan(songById, compile), song = dueSong(part), ready = SKILLS.filter((s) => lessonDone(s.need));
   const avg = ready.reduce((a, s) => a + skillOf(s.id).lv / s.max, 0) / (ready.length || 1);
   const sorted = ready.map((s) => ({ id: s.id, w: age(skillOf(s.id).day) + (avg - skillOf(s.id).lv / s.max) * 20 + (s.id === 'blatt' ? .5 : 0) - (s.id === 'frei' ? 1.5 : 0) - (skillOf(s.id).wait && skillOf(s.id).lv >= capOf(s.id) ? 3.5 : 0) + (skillOf(s.id).day ? 0 : 9) })).sort((a, b) => b.w - a.w);
-  const les = nextLesson() ? 1 : 0, spot0 = (d.spots || []).find((x) => x.due <= dayKey() && songById(x.id) && x.b < compile(songById(x.id)).bars), part = activePlan(songById, compile), both = n - (part ? 1 : 0) > 3, odd = new Date(dayKey() + 'T12:00').getDate() % 2, rep = song && n > (part ? 3 : 2) && (both || !spot0 || odd) ? 1 : 0, spot = rep && !both ? null : spot0, again = redo(), sk = sorted.slice(0, Math.max(0, n - les - rep - (spot ? 1 : 0) - (part ? 1 : 0))).map((s) => ({ k: 'skill', id: s.id }));
+  const les = nextLesson() ? 1 : 0, spot0 = (d.spots || []).find((x) => x.due <= dayKey() && songById(x.id) && x.b < compile(songById(x.id)).bars), both = n - (part ? 1 : 0) > 3, odd = new Date(dayKey() + 'T12:00').getDate() % 2, rep = song && n > (part ? 3 : 2) && (both || !spot0 || odd) ? 1 : 0, spot = rep && !both ? null : spot0, again = redo(), sk = sorted.slice(0, Math.max(0, n - les - rep - (spot ? 1 : 0) - (part ? 1 : 0))).map((s) => ({ k: 'skill', id: s.id }));
   const warm = sk.findIndex((s) => s.id === 'technik'); if (warm > 0) sk.unshift(...sk.splice(warm, 1));
   // Nach einer längeren Pause heute nur Bekanntes
-  const gap = breakDays(), known = Object.entries(d.songs).filter(([id, s]) => s.stars && songById(id)).sort((a, b) => b[1].stars - a[1].stars || (a[1].due || '').localeCompare(b[1].due || '')).map(([id]) => id);
-  if (gap >= 5 && known.length > 1 && d.plan?.day !== dayKey()) { const easy = ready.filter((x) => skillOf(x.id).day).sort((a, b) => skillOf(b.id).lv / b.max - skillOf(a.id).lv / a.max)[0]; items.push({ k: 'song', id: known[0] }, ...(easy ? [{ k: 'skill', id: easy.id }] : []), ...(part ? [{ k: 'part', id: part }] : []), ...(n > 2 ? [{ k: 'song', id: known[1] }] : [])); d.plan = { day: dayKey(), goal: g, items, back: gap }; store.save(); return d.plan; }
+  const gap = breakDays(), known = Object.entries(d.songs).filter(([id, s]) => id !== part && s.stars && songById(id)).sort((a, b) => b[1].stars - a[1].stars || (a[1].due || '').localeCompare(b[1].due || '')).map(([id]) => id);
+  const back = d.plan?.day === dayKey() ? d.plan.back : gap >= 5 && gap;
+  if (back && known.length > 1) { const easy = ready.filter((x) => skillOf(x.id).day).sort((a, b) => skillOf(b.id).lv / b.max - skillOf(a.id).lv / a.max)[0]; items.push({ k: 'song', id: known[0] }, ...(easy ? [{ k: 'skill', id: easy.id }] : []), ...(part ? [{ k: 'part', id: part }] : []), ...(n > 2 ? [{ k: 'song', id: known[1] }] : [])); } else {
   if (sk.length) items.push(sk.shift()); if (part) items.push({ k: 'part', id: part }); if (les) items.push(again ? { k: 'again', id: again } : { k: 'lesson' }); if (spot) items.push({ k: 'spot', id: spot.id + ':' + spot.a, spot }); items.push(...sk); if (rep) items.push({ k: 'song', id: song });
   const openL = LESSONS.filter((l) => l.stage >= d.passed && !d.lessons[l.id]).length; while (items.length < Math.min(n, 3) && items.filter((i) => i.k === 'lesson').length < openL) items.push({ k: 'lesson' });
-  // Tagesziel geändert: Erledigtes bleibt erledigt
-  if (d.plan?.day === dayKey()) { const old = d.plan.items.filter((i) => i.done), rest = items.filter((i) => !old.some((o) => o.k === i.k && o.id === i.id)); items.length = 0; items.push(...old, ...rest.slice(0, Math.max(0, n - old.length))); }
-  d.plan = { day: dayKey(), goal: g, items, bonus: d.plan?.day === dayKey() && d.plan.bonus }; store.save(); return d.plan;
+  }
+  // Tagesziel geändert: Erledigtes bleibt erledigt. Lektionen haben keine Kennung, darum zählt ihre Anzahl
+  if (d.plan?.day === dayKey()) { const old = d.plan.items.filter((i) => i.done), did = old.filter((o) => o.k === 'lesson').length; let les2 = 0; const rest = items.filter((i) => (i.k === 'lesson' ? ++les2 > did : !old.some((o) => o.k === i.k && o.id === i.id))); items.length = 0; items.push(...old, ...rest.slice(0, Math.max(0, n - old.length))); }
+  d.plan = { day: dayKey(), goal: g, items, bonus: d.plan?.day === dayKey() && d.plan.bonus, ...(back && known.length > 1 ? { back } : {}) }; store.save(); return d.plan;
 }
 /** Heute einen Übeplan begonnen: Er kommt gleich in den Tagesplan, statt eines noch offenen Blocks */
 function joinPart(p) {
   if (p.items.some((i) => i.k === 'part')) return p; const id = activePlan(songById, compile); if (!id) return p;
-  const at = p.items.findIndex((i) => !i.done && i.k === 'song'), k = at >= 0 ? at : p.items.findLastIndex((i) => !i.done && i.k === 'skill'), it = { k: 'part', id };
+  const same = p.items.findIndex((i) => !i.done && i.k === 'song' && i.id === id), at = same >= 0 ? same : p.items.findIndex((i) => !i.done && i.k === 'song'), k = at >= 0 ? at : p.items.findLastIndex((i) => !i.done && i.k === 'skill'), it = { k: 'part', id };
   if (k >= 0) p.items[k] = it; else if (p.items.some((i) => !i.done)) p.items.push(it); else return p; store.save(); return p;
 }
 /** Block abhaken; true, wenn damit alles erledigt ist (einmal am Tag) */
@@ -103,6 +105,8 @@ export function tick(k, id) {
   const p = plan(), x = p.items.find((i) => !i.done && i.k === k && (k === 'lesson' || i.id === id)); if (!x) return false; x.done = true; if (k === 'lesson' && id) x.name = id; store.save();
   if (p.items.every((i) => i.done) && !p.bonus) { p.bonus = true; store.save(); return true; } return false;
 }
+/** Den ersten offenen Block aus der Liste abhaken: [[Art, id], …]. Nie zwei auf einmal */
+export function tickAny(...l) { const p = plan(), x = l.find(([k, id]) => p.items.some((i) => !i.done && i.k === k && (k === 'lesson' || i.id === id))); return x ? tick(...x) : false; }
 /** Lied einplanen: je sicherer, desto später kommt es wieder */
 export function schedule(s, before, acc = 1) { if (before === dayKey() && s.due > before) return; // einmal am Tag reicht
   s.gap = s.stars < 2 ? 2 : acc < .7 ? Math.max(1, Math.round((s.gap || 1) / 2)) : acc < .85 ? s.gap || 1 : Math.min(60, Math.round((s.gap || 1) * 2)); const t = daysAgo(-s.gap); s.due = dayKey(t); }
