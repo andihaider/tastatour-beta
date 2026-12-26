@@ -68,6 +68,8 @@ export function xScale(c, v, sp) {
   const bars = c.voices[0].bars, [a, b] = v.only, pad = sp * 2.1, span = bars[b].start + bars[b].len - bars[a].start, px = Math.max(8, (span * v.px - (b - a) * pad) / span);
   return (t, end) => { let i = a; while (i < b && (end ? bars[i].start + bars[i].len < t - 1e-6 : bars[i + 1].start <= t + 1e-6)) i++; return v.x0 + (t - v.pos) * px + (i - a) * pad; };
 }
+/** So viel Platz braucht ein Schlag, damit die meisten Silben nebeneinander passen */
+export const textRoom = (l, size = 13) => { const r = l.slice(1).map((k, i) => ((l[i].s.length * .56 + .35) * size) / Math.max(.25, k.t - l[i].t)).sort((a, b) => a - b); return r.length ? Math.min(96, r[Math.floor((r.length - 1) * .9)]) : 0; };
 /** v: { hands, names, fingers, pos, px, x0, state(note), key, caption, from, to } */
 export function drawScore(ctx, w, h, c, v) {
   glyphs();
@@ -188,13 +190,23 @@ export function drawScore(ctx, w, h, c, v) {
     for (const r of c.rests) if (r.hand === q && (!v.only || (r.bar >= v.only[0] && r.bar <= v.only[1]))) drawRest(ctx, r, X, base[q], sp, c.barBeats, w, v, c.meter[1] === 8);
   }
   if (v.chords) { ctx.font = `800 ${Math.max(16, sp * 1.7)}px ${FONT}`; ctx.fillStyle = COL.l; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; for (const k of v.chords) { const x = X(k.t); if (x > left - 60 && x < w + 40 && (!v.only || (k.t >= c.voices[0].bars[v.only[0]].start - 1e-6 && k.t < c.voices[0].bars[v.only[1]].start + c.voices[0].bars[v.only[1]].len - 1e-6))) ctx.fillText(symText(k.n), x - 6, sp * 1.3); } }
+  // Liedtext: jede Silbe unter ihrem Ton, bei Platzmangel rückt sie etwas nach rechts. at: Stelle, an der gerade gespielt wird
+  const sung = v.text?.length ? v.text : null, sy = sung && (v.hands === 'b' ? base.r + sp * (c.dyn && !v.names ? 3.2 : 4.05) : Math.min(h - 9, base[hs[0]] + sp * (hs[0] === 'l' ? 4.4 : v.names ? 4.5 : 3.1)));
+  if (sung) {
+    const fz = v.tiny ? sp * 1.4 : Math.max(13, sp * 1.45), F1 = `700 ${fz}px ${FONT}`; let end = -1e9, was = null; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = F1;
+    sung.forEach((k, i) => {
+      if (v.only && (k.bar < v.only[0] || k.bar > v.only[1])) return; const x0 = X(k.t); if (x0 < -80 || x0 > w + 80) return; const tw = ctx.measureText(k.s).width; let x = Math.max(x0 - Math.min(tw / 2, sp * 1.6), end + (was?.more ? 0 : fz * .32)); if (was?.more && x - end < fz * .7) x = end; const on = v.at !== undefined && v.at >= k.t - .03 && v.at < (sung[i + 1]?.t ?? c.end) - .03;
+      if (was?.more && x - end > fz * .7) { ctx.fillStyle = hue('#566457'); ctx.fillText('-', (x + end) / 2 - fz * .17, sy); } ctx.globalAlpha = v.from !== undefined && (k.bar < v.from || k.bar > v.to) ? .25 : 1; ctx.fillStyle = on ? hue('#2f7d4f') : COL.ink; if (on) ctx.font = `850 ${fz}px ${FONT}`; ctx.fillText(k.s, x, sy); if (on) ctx.font = F1; ctx.globalAlpha = 1; end = x + tw; was = k;
+    });
+  }
   // Lautstärke zwischen den Systemen bzw. darunter
   if (c.dyn && !v.free) {
-    const y = v.hands === 'b' ? (base.r + base.l - 4 * sp) / 2 : Math.min(h - sp * .9, base[v.hands] + sp * (v.names && v.hands === 'r' ? 5 : 3.9)); ctx.fillStyle = ctx.strokeStyle = COL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    // Mit Liedtext ist unter der Zeile kein Platz mehr: dann darüber, links neben dem Fingersatz
+    const up = sung && (v.hands !== 'b' || v.names), y = up ? Math.max(sp, top - sp * 2.4) : v.hands === 'b' ? (base.r + base.l - 4 * sp) / 2 + (sung ? sp * 1.6 : 0) : Math.min(h - sp * .9, base[v.hands] + sp * (v.names && v.hands === 'r' ? 5 : 3.9)); ctx.fillStyle = ctx.strokeStyle = COL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     c.dyn.forEach((k, i) => {
       if (v.only && (k.bar < v.only[0] || k.bar > v.only[1])) return; const x = X(k.t), x2 = X(k.end, true) - sp; if (x2 < left || x > w + 20) return;
-      if (k.d === '<' || k.d === '>') { const [a, b] = k.d === '<' ? [0, .45] : [.45, 0]; ctx.lineWidth = sp * .14; for (const m of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, y + m * a * sp); ctx.lineTo(x2, y + m * b * sp); ctx.stroke(); } }
-      else { ctx.font = `italic 800 ${Math.max(14, sp * 1.7)}px Georgia, "Times New Roman", serif`; ctx.fillText(k.d, x - sp * (v.names ? 2.3 : .6), y); }
+      if (up && k.d.length === 1 && '<>'.includes(k.d)) return; if (k.d === '<' || k.d === '>') { const [a, b] = k.d === '<' ? [0, .45] : [.45, 0]; ctx.lineWidth = sp * .14; for (const m of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, y + m * a * sp); ctx.lineTo(x2, y + m * b * sp); ctx.stroke(); } }
+      else { ctx.font = `italic 800 ${Math.max(14, sp * 1.7)}px Georgia, "Times New Roman", serif`; ctx.fillText(k.d, x - sp * (up ? 2.7 : v.names ? 2.3 : .6), y); }
     });
   }
   // Wiederholungszeichen für Erklärbilder

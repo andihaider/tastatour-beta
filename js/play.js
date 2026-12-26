@@ -2,7 +2,8 @@
 import { GROOVES, playBar } from './band.js';
 import { hue, veil } from './look.js';
 import { compile, eventsOf, isBlack, nameOf, nameP, chordTones, voicing } from './theory.js';
-import { drawScore, fit, xScale, headWidth, COL } from './draw.js';
+import { drawScore, fit, xScale, headWidth, COL, textRoom } from './draw.js';
+import { textOf } from './texte.js';
 import { Keys } from './keys.js';
 import { input } from './input.js';
 import { now, playNote, click, stopAll, warm, outLag } from './audio.js';
@@ -47,6 +48,7 @@ export class Player {
     const pref = store.d.settings.names;
     // Ansicht: help (Noten und fallende Töne), sheet (nur Noten), lead (Melodie und Akkordsymbole), blind (auswendig)
     this.view = o.view || 'help'; this.paper = this.view !== 'help' && this.mode !== 'listen'; this.row = 0;
+    const mh = o.song.r ? 'r' : 'l'; this.text = store.d.settings.text !== false && (this.hands === 'b' || this.hands === mh || this.view === 'lead') ? textOf(this.c, o.song.id) : null;
     this.names = this.paper ? false : pref === 'on' ? true : pref === 'off' ? false : o.names !== false;
     this.events = eventsOf(this.c, this.hands, this.from, this.to);
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
@@ -230,12 +232,12 @@ export class Player {
     this.el.bar.style.width = `${Math.max(0, Math.min(1, (this.pos - this.t0) / (this.t1 - this.t0))) * 100}%`;
     if (this.paper) return this.drawPaper();
     const s = fit(this.el.score), sp = this.hands === 'b' ? Math.min(10, s.h / 24) : Math.min(12.5, s.h / 13.5);
-    this.fine ??= Math.min(...this.notes.map((n) => n.dur)) < .3 ? 1.5 : 1; const px = Math.max(46, Math.min(76, sp * 5.6)) * this.fine, x0 = headWidth(sp, this.song.key) + 38;
+    this.fine ??= Math.min(...this.notes.map((n) => n.dur)) < .3 ? 1.5 : 1; const px = Math.max(Math.max(46, Math.min(76, sp * 5.6)) * this.fine, this.text ? textRoom(this.text, Math.max(13, sp * 1.45)) : 0), x0 = headWidth(sp, this.song.key) + 38;
     s.ctx.fillStyle = veil(.42); s.ctx.beginPath(); s.ctx.roundRect(x0 - 15, 4, 30, s.h - 8, 15); s.ctx.fill();
     const col = (n) => ({ ok: COL.ok, miss: COL.miss }[this.state.get(n.head || n)]);
-    drawScore(s.ctx, s.w, s.h, this.c, { hands: this.hands, names: this.names, pos: this.pos, px, x0, state: col, key: this.song.key, from: this.from, to: this.to });
+    drawScore(s.ctx, s.w, s.h, this.c, { hands: this.hands, names: this.names, pos: this.pos, px, x0, state: col, key: this.song.key, from: this.from, to: this.to, text: this.text, at: this.pos });
     // fallende Töne
-    const { ctx, w, h } = fit(this.el.lane), v = Math.max(44, Math.min(92, h / 4));
+    const { ctx, w, h } = fit(this.el.lane), v = Math.max(44, Math.min(92, h / 4)); if (!w || !h) return;
     const g = (m) => this.keys.geo(m);
     ctx.fillStyle = 'rgba(255,255,255,.05)';
     for (const [m, k] of this.keys.map) if (!k.geo.black && [0, 5].includes(m % 12)) ctx.fillRect(k.geo.x * w, 0, 1.5, h);
@@ -271,7 +273,7 @@ export class Player {
     }
     if (!this.sys || this.sysW !== w || this.sysH !== h) {
       this.sysW = w; this.sysH = h;
-      const small = Math.min(...this.notes.map((n) => n.dur)), need = small < .3 ? 74 : small < .45 ? 78 : small < .9 ? 50 : 34;
+      const small = Math.min(...this.notes.map((n) => n.dur)), need = Math.max(small < .3 ? 74 : small < .45 ? 78 : small < .9 ? 50 : 34, this.text ? textRoom(this.text) : 0);
       const n = this.to - this.from + 1, H = two ? 196 : this.view === 'lead' ? 140 : 124; this.rowH = Math.min(h, Math.max(H, Math.min(H * 1.25, h / Math.max(1, Math.floor(h / H)))));
       const sp = two ? Math.min(10, this.rowH / 24) : Math.min(11, this.rowH / 13.5), room = w - headWidth(sp, key) - sp * 3.4, per = Math.max(1, Math.min(n, Math.floor(room / (this.c.barBeats * need))));
       this.sys = []; for (let i = this.from; i <= this.to; i += per) this.sys.push([i, Math.min(this.to, i + per - 1)]);
@@ -283,7 +285,7 @@ export class Player {
       const sys = this.sys[top + r], st = bars[sys[0]].start, end = bars[sys[1]].start + bars[sys[1]].len, meter = top + r === 0, x0 = headWidth(this.sp, key, meter) + this.sp * 2.4, px = Math.min(this.px, (w - x0 - 6) / (end - st));
       ctx.save(); ctx.translate(0, r * this.rowH); ctx.beginPath(); ctx.rect(0, 0, w, this.rowH); ctx.clip();
       if (top + r === cur && this.pos > st - .6) { ctx.fillStyle = veil(.5); ctx.beginPath(); ctx.roundRect(xScale(this.c, { only: sys, pos: st, px, x0 }, this.sp)(Math.max(st, this.pos)) - 12, 6, 24, this.rowH - 12, 12); ctx.fill(); }
-      drawScore(ctx, w, this.rowH, this.c, { hands, names: false, fingers: this.o.fingers !== false && !this.song.chart, pos: st, px, x0, state: col, key, showMeter: meter, only: sys, chords: this.view === 'lead' || this.song.chart ? this.c.chords : null, plain: true });
+      drawScore(ctx, w, this.rowH, this.c, { hands, names: false, fingers: this.o.fingers !== false && !this.song.chart, pos: st, px, x0, state: col, key, showMeter: meter, only: sys, chords: this.view === 'lead' || this.song.chart ? this.c.chords : null, plain: true, text: this.text, at: this.pos });
       ctx.restore();
     }
   }
