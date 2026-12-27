@@ -1,5 +1,5 @@
 // Fähigkeiten-Leitern, Tagesplan, Punkte und Spieler-Level
-import { ueberfall } from './ueberfall.js';
+import { staendchen } from './staendchen.js';
 import { store, dayKey, daysAgo, minutesOn } from './store.js';
 import { LESSONS } from './course.js';
 import { scaleSong, arpSong, chromSong, hanon, rhythmStep, pick } from './gen.js';
@@ -117,7 +117,7 @@ const QUESTS = {
   xp: { get t() { return `${this.n} Punkte sammeln`; }, get n() { return Math.max(80, store.d.settings.goal * 15); }, v: () => store.d.xpDays[dayKey()] || 0 }, min: { t: 'Dein Tagesziel schaffen', n: 1, v: () => (minutesOn(new Date()) >= store.d.settings.goal ? 1 : 0) },
   song: { t: 'Ein Lied im Takt, 80 % getroffen', n: 1, v: () => Q('song'), ok: () => lessonDone('cde') }, clean: { t: 'Ein Durchgang ganz ohne Fehler', n: 1, v: () => Q('clean') },
   skill: { t: 'Zwei Runden bei den Fähigkeiten', n: 2, v: () => Q('skill'), ok: () => lessonDone('fg') }, spot: { t: 'Eine schwere Stelle reparieren', n: 1, v: () => Q('spot'), ok: () => (store.d.spots || []).length > 0 },
-  wache: { t: 'Den Überfall auf der Karte abwehren', n: 1, v: () => Q('wache'), ok: () => { const u = ueberfall(); return !!u && !u.ok; } },
+  wache: { t: 'Das Ständchen auf der Karte spielen', n: 1, v: () => Q('wache'), ok: () => { const u = staendchen(); return !!u && !u.ok; } },
   jagd: { t: '15 Noten bei der Notenjagd fangen', n: 15, v: () => Q('jagd'), ok: () => lessonDone('lesen5') },
   read: { t: '15 Noten richtig lesen', n: 15, v: () => Q('read'), ok: () => lessonDone('lesen5') }, lesson: { t: 'Eine neue Lektion schaffen', n: 1, v: () => Q('lesson'), ok: () => !!nextLesson() },
 };

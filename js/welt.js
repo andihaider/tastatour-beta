@@ -4,18 +4,18 @@ import { STAGES } from './course.js';
 import { playNote, now, warm } from './audio.js';
 import { onLeave, icon } from './ui.js';
 import { karte, strecke, ort, paar } from './karte.js';
-import { boss, power, freed, freedIn, held } from './boss.js';
-import { ueberfall } from './ueberfall.js';
+import { boss, power, freed, freedIn, held, WURDE } from './boss.js';
+import { staendchen } from './staendchen.js';
 
-/** von: eben besiegte Welt, dann laufen Toni und Melli zur nächsten. go(si): in diese Welt gehen. wehr(si): den heutigen Überfall abwehren */
+/** von: eben besiegte Welt, dann laufen Toni und Melli zur nächsten. go(si): in diese Welt gehen. wehr(si): das heutige Ständchen spielen */
 export function weltkarte(root, exit, go, { von = null, wehr = null } = {}) {
-  const reise = von !== null && von < 15, jetzt = Math.min(16, store.d.passed), stand = reise ? von + 1 : jetzt; const u = !reise && wehr ? ueberfall() : null, alarm = u && !u.ok ? u.si : -1; let wahl = alarm < 0 ? Math.min(15, stand) : alarm, raf = 0, tot = false;
+  const reise = von !== null && von < 15, jetzt = Math.min(16, store.d.passed), stand = reise ? von + 1 : jetzt; const u = !reise && wehr ? staendchen() : null, alarm = u && !u.ok ? u.si : -1; let wahl = alarm < 0 ? Math.min(15, stand) : alarm, raf = 0, tot = false;
   root.innerHTML = `<div class="comic welt"><header><strong>${reise ? 'Auf zur nächsten Welt' : 'Weltkarte'}</strong><button class="ic" aria-label="Karte schließen">${icon('close')}</button></header><div class="rolle"><svg class="heft" viewBox="10 46 340 562">${karte(stand, alarm)}<g class="paar">${paar()}</g></svg></div><div class="wfuss" aria-live="polite"></div></div>`;
   const q = (x) => root.querySelector(x), P = q('.paar'), steh = (x, y) => P.setAttribute('transform', `translate(${x} ${y})`), platz = (i) => { const [x, y] = ort(Math.min(15, i)); return [x - 17, y + 3]; };
   onLeave(() => { tot = true; cancelAnimationFrame(raf); }); q('.ic').onclick = exit;
   const zeig = () => {
     const si = wahl, not = si === alarm, frei = si < jetzt, hier = si === jetzt; root.querySelectorAll('.ort').forEach((g) => g.classList.toggle('an', +g.dataset.w === si));
-    q('.wfuss').innerHTML = `<div><small>Welt ${si + 1}, ${STAGES[si].title}</small><strong>${boss(si)[5]}</strong><p>${not ? `Überfall! ${jetzt > 15 ? 'Hier tickt es wieder.' : 'Er will die Tasten zurück.'} Drei kurze Aufgaben, dann ist Ruhe.` : frei ? `${u?.ok && u.si === si ? 'Heute verteidigt.' : 'Befreit.'} Alle ${held(si)} Tasten sind wieder da.` : hier ? `${freedIn(si)} von ${held(si)} Tasten befreit. ${boss(si)[0]} hat noch ${power(si)} % Kraft.` : 'Noch gesperrt. Befreie zuerst die Welten davor.'}</p></div><button class="btn">${not ? 'Verteidigen' : frei ? 'Noch mal hin' : hier ? 'Hingehen' : 'Ansehen'}</button>`;
+    q('.wfuss').innerHTML = `<div><small>Welt ${si + 1}, ${STAGES[si].title}</small><strong>${boss(si)[5]}</strong><p>${not ? 'Hier möchte jemand mit dir spielen. Drei kurze Aufgaben, ganz gemütlich.' : frei ? `${u?.ok && u.si === si ? 'Heute gespielt.' : 'Befreit.'} Alle ${held(si)} Tasten sind wieder da.` : hier ? `${WURDE[si]} ${freedIn(si)} von ${held(si)} sind frei. ${boss(si)[0]} hat noch ${power(si)} % Kraft.` : 'Noch gesperrt. Befreie zuerst die Welten davor.'}</p></div><button class="btn">${not ? 'Mitspielen' : frei ? 'Noch mal hin' : hier ? 'Hingehen' : 'Ansehen'}</button>`;
     q('.wfuss .btn').onclick = () => (not ? wehr(si) : go(si));
   };
   root.querySelectorAll('.ort').forEach((g) => { const f = () => { if (raf) return; wahl = +g.dataset.w; zeig(); playNote(48 + wahl * 2, { t: now(), dur: .25, vel: .35 }); }; g.onclick = f; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }; });

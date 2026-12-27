@@ -38,9 +38,11 @@ import { shift, easiest, keyAfter } from './arrange.js';
 import { install, installApp, isApp, inApp, isIOS, isAndroid, metronome, lexicon, weekRecap } from './extra.js';
 import { toni, track, confetti, countUp, tiles, fanfare, streakScreen, cast, HEROES } from './fx.js';
 import { weltkarte } from './welt.js';
-import { ueberfall, abgewehrt, aufgaben } from './ueberfall.js';
-import { fies, boss, enthuellt, power, bar, fight, freed, held, ruf, klavier, neue } from './boss.js';
-import { story, spur, heftNach, regal } from './story.js';
+import { staendchen, gespielt, aufgaben, gruss } from './staendchen.js';
+import { einrichten, links, instrument, passt } from './links.js';
+import { fies, boss, enthuellt, power, bar, fight, freed, held, klavier, neue } from './boss.js';
+import { story, wecken, spur, heftNach, regal } from './story.js';
+import { klein } from './comic.js';
 import { icon, stars, esc, toast, sheet, hush, speak, wake, leave, onLeave } from './ui.js';
 
 const app = document.getElementById('app');
@@ -145,12 +147,12 @@ function staffLines(xs, ys, w, upTo) {
   return `<svg class="lines" width="${w}" height="${ys[ys.length - 1] + 60}" aria-hidden="true">${all(0, xs.length - 1, '')}${all(0, upTo, 'went')}</svg>`;
 }
 function stats() {
-  const d = store.d, m = minutesOn(new Date()), g = d.settings.goal, s = streak(), x = xpBar(), u = ueberfall(), not = u && !u.ok;
-  return `<header class="stats"><button data-st="ich" aria-label="Level ${x.lv}"><b class="lvb">${x.lv}</b><span class="xp"><i style="width:${x.part * 100}%"></i></span></button><button data-st="streak" aria-label="${s} Übetage in Serie" class="${s ? 'lit' : ''}">${icon('flame')}<b>${s}</b></button><button data-st="ueben" aria-label="${m} von ${g} Minuten heute" class="today">${ring(m / g)}<b>${m}</b><small>von ${g} Min.</small></button><button class="zurkarte ${not ? 'not' : ''}" aria-label="Weltkarte öffnen${not ? ', heute gibt es einen Überfall' : ''}">${icon('map')}</button></header>`;
+  const d = store.d, m = minutesOn(new Date()), g = d.settings.goal, s = streak(), x = xpBar(), u = staendchen(), not = u && !u.ok;
+  return `<header class="stats"><button data-st="ich" aria-label="Level ${x.lv}"><b class="lvb">${x.lv}</b><span class="xp"><i style="width:${x.part * 100}%"></i></span></button><button data-st="streak" aria-label="${s} Übetage in Serie" class="${s ? 'lit' : ''}">${icon('flame')}<b>${s}</b></button><button data-st="ueben" aria-label="${m} von ${g} Minuten heute" class="today">${ring(m / g)}<b>${m}</b><small>von ${g} Min.</small></button><button class="zurkarte ${not ? 'not' : ''}" aria-label="Weltkarte öffnen${not ? ', heute möchte jemand mit dir spielen' : ''}">${icon('map')}</button></header>`;
 }
 const weekOf = () => { const t = new Date(), mon = (t.getDay() + 6) % 7; return 'Mo Di Mi Do Fr Sa So'.split(' ').map((n, i) => ({ t: n, on: i <= mon && (store.d.days[dayKey(daysAgo(mon - i))] || 0) >= 60, today: i === mon })); };
 function bindStats() {
-  $('.zurkarte').onclick = () => activity((root, exit) => weltkarte(root, exit, (si) => { bounced = null; tab = 'lernen'; exit(); hin(si); }, { wehr: (si) => { exit(); wehren(si); } }), false);
+  $('.zurkarte').onclick = () => activity((root, exit) => weltkarte(root, exit, (si) => { bounced = null; tab = 'lernen'; exit(); hin(si); }, { wehr: (si) => { exit(); mitspielen(si); } }), false);
   $$('[data-st]').forEach((b) => (b.onclick = () => { const k = b.dataset.st; if (k === 'streak') return sheet(`<h2>${streak() ? `${plural(streak(), 'Übetag', 'Übetage')} in Serie` : 'Noch keine Serie'}</h2><p class="cap">Schon eine Minute Üben zählt. Ein Pausentag ist erlaubt. Nach zwei fängt die Serie neu an.</p><div class="week">${weekOf().map((q) => `<span class="${q.on ? 'on' : ''} ${q.today ? 'today' : ''}"><i>${q.on ? icon('check') : ''}</i>${q.t}</span>`).join('')}</div>`); tab = k; render(); }));
 }
 function checkQuests() { const qd = questsDone(); if (qd.length) { qd.forEach(([q]) => award(q)); setTimeout(() => toast(`Tagesaufgabe geschafft: ${qd[0][1]}`), 50); } }
@@ -198,6 +200,8 @@ const PART = { sight: 'Blattspiel', gq: 'Theorie und Gehör', chords: 'Akkorde g
 /** Womit man einen schwachen Prüfungsteil übt */
 const HELP = { Gehör: 'gehoer', Theorie: 'harmonie', Blattspiel: 'blatt', 'Akkorde greifen': 'harmonie', Rhythmus: 'rhythmus', Nachspielen: 'gehoer' };
 function lesson(l) {
+  // Im Finale zählt die Taste ganz links. Wer sie noch nie gezeigt hat, tut es jetzt
+  if (l.exam && l.stage === 15 && !links() && input.mode !== 'touch' && !lesson.gefragt) { lesson.gefragt = true; return activity((root) => einrichten(root.parentElement, () => lesson(l))); }
   if (l.exam && l.stage === 15 && !enthuellt()) return activity((root) => story(root, () => lesson(l), { heft: 15, end: 'Zum Endkampf' }), false);
   activity(async (root, exit) => {
     root.innerHTML = `<header class="top"><button class="ic" aria-label="Lektion beenden">${icon('close')}</button><div class="pbar"><i></i></div><b class="combo"></b></header><div class="step"></div>`;
@@ -238,22 +242,18 @@ function lesson(l) {
   });
 }
 
-/** Überfall abwehren: drei kurze Aufgaben aus einer befreiten Welt. Verlieren kostet nichts */
-function wehren(si) {
-  const rest = store.d.passed > 15, wer = rest ? 15 : si, B = boss(wer), l = aufgaben(si);
+/** Ständchen: eine befreite Taste möchte mitspielen. Drei kurze Aufgaben aus ihrer Welt, verlieren kann man nicht */
+function mitspielen(si) {
+  const l = aufgaben(si), duo = (m) => `<div class="ring2">${toni('froh', 'hop')}<svg class="gast" viewBox="-34 -70 72 78" aria-hidden="true">${klein(0, 0, 1, { s: 1.2, m, c: 'wipp' })}</svg></div>`;
   activity(async (root, exit) => {
-    root.innerHTML = `<header class="top"><button class="ic" aria-label="Überfall verlassen">${icon('close')}</button><div class="pbar"><i></i></div><b class="combo"></b></header><div class="step"></div>`; $('.top .ic', root).onclick = exit;
+    root.innerHTML = `<header class="top"><button class="ic" aria-label="Ständchen beenden">${icon('close')}</button><div class="pbar"><i></i></div><b class="combo"></b></header><div class="step"></div>`; $('.top .ic', root).onclick = exit;
     const box = $('.step', root); let sum = 0;
-    await new Promise((ok) => { box.className = 'step introcard'; box.innerHTML = `<div class="txt big vs"><small>Überfall auf Welt ${si + 1}</small><p class="bub">${ruf(new Date().getDate())}</p><div class="ring2">${toni('froh', 'hop')}${fies('lacht', wer, 'hop')}</div><h2>${rest ? 'Es tickt schon wieder' : `${B[0]} ist zurück`}</h2><p>Drei kurze Aufgaben aus „${STAGES[si].title}“. Gewinnst du, bleiben alle Tasten frei.</p></div><div class="foot"><button class="btn">Verteidigen</button></div>`; $('.btn', box).onclick = ok; });
-    const duel = fight(root, wer, l.length, { ernst: false });
-    for (const [i, st] of l.entries()) {
-      root.run.step(i / l.length, (i + 1) / l.length); const r = await runStep(box, st, { exit, onResult() {} }); if (!root.isConnected) return;
-      sum += r.score ?? 1; await duel.round(box, r.score ?? 1, i === l.length - 1); if (!root.isConnected) return;
-    }
-    duel.end(); root.run.set(1); const gut = sum / l.length >= .75; if (gut) { abgewehrt(); bump('wache'); store.save(); }
-    const gain = reward(gut ? 40 : 10, 'w' + si); box.className = 'step result fin';
-    box.innerHTML = `<div class="txt big mid"><div class="ring2">${toni(gut ? 'jubel' : 'denkt', 'hop')}${fies(gut ? 'matt' : 'lacht', gut || !rest ? si === 15 ? 14 : si : 15, gut ? 'flieht' : 'haha')}</div><h2>${gut ? `Welt ${si + 1} ist sicher` : rest ? 'Es tickt noch' : 'Er ist entwischt'}</h2><p>${gut ? `Alle ${held(si)} Tasten bleiben hier. Schon ${plural(store.d.wacht.n, 'Überfall', 'Überfälle')} abgewehrt.` : `Weg ist keine Taste, sie haben sich gut versteckt. Ab 75 % richtigen Antworten ${rest ? 'ist Ruhe' : 'verjagst du ihn'}.`}</p>${tiles([['Punkte', reward.sum, '', 'y'], ['Genauigkeit', Math.round((sum / l.length) * 100), '\u00a0%', 'g']])}${gain}</div><div class="foot col">${gut ? '<button class="btn" data-e>Weiter</button>' : '<div class="row"><button class="btn ghost" data-e>Später</button><button class="btn" data-r>Noch einmal</button></div>'}</div>`;
-    countUp(box); if (gut) { confetti(root); fanfare(3); } $('[data-e]', box).onclick = () => { stopAll(); closing(box, exit); }; const n = $('[data-r]', box); if (n) n.onclick = () => { stopAll(); wehren(si); };
+    await new Promise((ok) => { box.className = 'step introcard'; box.innerHTML = `<div class="txt big vs"><small>${boss(si)[5]}</small><p class="bub">${gruss()}</p>${duo('froh')}<h2>Ein Ständchen</h2><p>Drei kurze Aufgaben aus „${STAGES[si].title}“. Verlieren kann man hier nicht.</p></div><div class="foot"><button class="btn">Mitspielen</button></div>`; $('.btn', box).onclick = ok; });
+    for (const [i, st] of l.entries()) { root.run.step(i / l.length, (i + 1) / l.length); const r = await runStep(box, st, { exit, onResult() {} }); if (!root.isConnected) return; sum += r.score ?? 1; }
+    root.run.set(1); const gut = sum / l.length >= .75; gespielt(); bump('wache'); store.save();
+    const gain = reward(gut ? 40 : 25, 'w' + si); box.className = 'step result fin';
+    box.innerHTML = `<div class="txt big mid">${duo('sing')}<h2>${gut ? 'Das klang richtig schön' : 'Schön, dass du da warst'}</h2><p>${gut ? 'Du kannst es noch.' : 'Ein paar Töne saßen noch nicht. Macht nichts, die kommen wieder.'} ${store.d.wacht.n > 1 ? `Schon ${store.d.wacht.n} Ständchen gespielt.` : 'Dein erstes Ständchen.'}</p>${tiles([['Punkte', reward.sum, '', 'y'], ['Genauigkeit', Math.round((sum / l.length) * 100), '\u00a0%', 'g']])}${gain}</div><div class="foot col"><button class="btn" data-e>Weiter</button>${gut ? '' : '<button class="link" data-r>Noch einmal spielen</button>'}</div>`;
+    countUp(box); confetti(root, gut ? 80 : 40); fanfare(gut ? 3 : 1); $('[data-e]', box).onclick = () => { stopAll(); closing(box, exit); }; const n = $('[data-r]', box); if (n) n.onclick = () => { stopAll(); mitspielen(si); };
   });
 }
 /** Nach dem Ergebnis: erst das Level, dann Aufgaben und Abzeichen, einmal am Tag die Serie */
@@ -408,7 +408,7 @@ function songPage(song, back = render) {
   const barOpts = (sel) => Array.from({ length: c.bars }, (_, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}</option>`).join('');
   const draw = () => {
     app.innerHTML = `<div class="screen song c${((song.level || 1) - 1) % 4}"><header class="top"><button class="ic" data-b aria-label="Zurück">${icon('back')}</button></header>
-      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}${song.level && !song.own && !etude ? `, Stufe ${song.level}` : ''}${TEXTE[song.id] ? ', mit Text' : ''}</p>${stars(x?.stars || 0)}${song.level > stageNow() + 2 && !song.own && !etude && !x?.stars ? '<p class="note hard">Noch ziemlich schwer für dich. Fang mit einer Hand an.</p>' : ''}${song.note ? `<p class="note">${esc(song.note)}</p>` : ''}${song.own ? `<p class="note">${hardText(song)}${song.rough ? '. Frei eingespielt, darum ist der Rhythmus nur ungefähr' : ''}</p>` : ''}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
+      <div class="cover">${coverArt(song)}<h1>${esc(song.title)}</h1><p>${esc(song.by)}${song.level && !song.own && !etude ? `, Stufe ${song.level}` : ''}${TEXTE[song.id] ? ', mit Text' : ''}</p>${stars(x?.stars || 0)}${song.level > stageNow() + 2 && !song.own && !etude && !x?.stars ? '<p class="note hard">Noch ziemlich schwer für dich. Fang mit einer Hand an.</p>' : ''}${passt(c.notes.map((n) => n.midi)) ? `<p class="note hard">${passt(c.notes.map((n) => n.midi))} Die fehlenden Töne kannst du auf dem Bildschirm spielen oder auslassen.</p>` : ''}${song.note ? `<p class="note">${esc(song.note)}</p>` : ''}${song.own ? `<p class="note">${hardText(song)}${song.rough ? '. Frei eingespielt, darum ist der Rhythmus nur ungefähr' : ''}</p>` : ''}</div><canvas class="peek ${two ? 'tall' : ''}"></canvas>
       <div class="opts-s">
       ${song.own ? `<label>Fassung</label><div class="seg" role="group"><button data-fas="" aria-pressed="${!song.id.endsWith('~')}">Original</button><button data-fas="~" aria-pressed="${song.id.endsWith('~')}">Leicht</button></div>` : ''}
       ${long && !x?.stars ? planB() : ''}${two ? `<label>Hände</label>${seg('hands', [['r', 'Rechts'], ['l', 'Links'], ['b', 'Beide']])}` : ''}
@@ -642,6 +642,7 @@ function settings() {
   const s = store.d.settings, sw = (k, t, sub) => `<label class="sw"><span>${t}<small>${sub}</small></span><input type="checkbox" data-c="${k}" ${s[k] ? 'checked' : ''}></label>`;
   sheet(`<h2>Einstellungen</h2><label class="f">Name<input id="nm" maxlength="24" value="${esc(store.d.name)}" autocomplete="off"></label>
     <label class="f">So hört die App dich<select id="in">${INPUTS.map(([v, t]) => `<option value="${v}" ${s.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${s.input === 'touch' ? '' : `<div class="f geraet"><span>Dein Instrument<small>${instrument() || 'Noch nicht eingerichtet'}</small></span><button class="btn ghost" id="li">Einrichten</button></div>`}
     <label class="f">Tagesziel<select id="go">${[5, 10, 15, 20, 30].map((v) => `<option ${v === s.goal ? 'selected' : ''} value="${v}">${v} Minuten</option>`).join('')}</select></label>
     <label class="f">Notennamen anzeigen<select id="na">${[['auto', 'Passend zur Lektion'], ['on', 'Immer'], ['off', 'Nie']].map(([v, t]) => `<option value="${v}" ${v === s.names ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="f">Ansicht bei Liedern<select id="vw">${[['help', 'Noten und fallende Töne'], ['sheet', 'Nur Noten, wie auf Papier']].map(([v, t]) => `<option value="${v}" ${v === s.view ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -655,6 +656,7 @@ function settings() {
     q('#ok').onclick = close; q('#ba').onchange = (e) => { s.band = e.target.value; store.save(); }; q('#sy').onchange = (e) => { s.symbols = e.target.value; store.save(); theme(); };
     q('#nm').onchange = (e) => { store.d.name = e.target.value.trim(); store.save(); };
     q('#in').onchange = (e) => { s.input = e.target.value; store.save(); input.stopMic(); if (s.input === 'mic') { close(); micTest(render); } };
+    const li = q('#li'); if (li) li.onclick = () => { close(); activity((root) => einrichten(root.parentElement, () => { render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles bleibt, wie es war.'); }, render)); };
     q('#go').onchange = (e) => { s.goal = +e.target.value; store.save(); }; q('#vw').onchange = (e) => { s.view = e.target.value; store.save(); }; q('#na').onchange = (e) => { s.names = e.target.value; store.save(); };
     d.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { s[c.dataset.c] = c.checked; store.save(); }));
     q('#ex').onclick = backup; store.before().then((b) => { const x = q('#bf'); if (!b || !x) return; x.hidden = false; x.onclick = () => { const p = store.peek(JSON.stringify(b)); askLoad('Früheren Stand zurückholen?', p.neu, p.alt, 'Der jetzige Stand wird dafür aufgehoben. Du kannst also wieder zurück.', async () => { try { await einspielen(b); close(); theme(); render(); toast('Früherer Stand ist zurück.'); } catch { toast('Der Speicher ist voll. Es hat sich nichts geändert.'); } }); }; }); q('#pt').onclick = () => { close(); placement(); };
@@ -696,7 +698,7 @@ function pickHero() {
   $('[data-back]').onclick = welcome; $$('[data-h]').forEach((b) => (b.onclick = () => { const s = store.d.settings; s.held = b.dataset.h; if (s.held === 'melli' && s.look === 'gruen') s.look = 'rose'; else if (s.held === 'toni' && s.look === 'rose') s.look = 'gruen'; store.save(); theme(); [67, 72, 76].forEach((m, i) => playNote(m, { t: now() + i * .09, dur: .3, vel: .4 })); pickInput(); }));
 }
 const keep = () => { store.d.ready = true; store.save(); navigator.storage?.persist?.()?.catch?.(() => {}); };
-function begin(first) { keep(); tab = 'lernen'; first ? activity((root) => story(root, () => lesson(LESSONS[0]))) : render(); }
+function begin(first) { keep(); tab = 'lernen'; first ? activity((root) => story(root, () => wecken(root, () => lesson(LESSONS[0])), { end: 'Weiter' })) : render(); }
 function pickLevel() {
   app.innerHTML = `<div class="screen wel"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt">${toni('froh', 'hop')}<h1>Kannst du schon was?</h1><p>Dann musst du nicht bei null anfangen.</p></div><div class="opts"><button data-l="0"><strong>Ich fange ganz neu an</strong><small>Wir starten bei der ersten Taste</small></button><button data-l="1"><strong>Ich kann schon etwas</strong><small>Ein kurzer Test findet deine Stufe</small></button></div>${'speechSynthesis' in window ? `<button class="tip vor" data-vor aria-pressed="${!!store.d.settings.vorlesen}"><strong>${store.d.settings.vorlesen ? 'Ich lese dir vor' : 'Soll ich dir vorlesen?'}</strong>${store.d.settings.vorlesen ? 'Comic und Erklärungen. Noch mal tippen, dann bin ich still' : 'Praktisch, wenn du noch nicht so gern liest'}</button>` : ''}</div>`;
   const vo = $('[data-vor]'); if (vo) vo.onclick = () => { const s = store.d.settings; s.vorlesen = !s.vorlesen; store.save(); hush(); pickLevel(); if (s.vorlesen) speak('Gut, ich lese dir vor.'); };
@@ -739,7 +741,7 @@ function placement() {
 function pickInput() {
   app.innerHTML = `<div class="screen wel"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Wie spielst du?</h1><p>Das kannst du später jederzeit ändern.</p></div><div class="opts">${INPUTS.filter(([v]) => v !== 'midi' || navigator.requestMIDIAccess).map(([v, t, s]) => `<button data-v="${v}"><strong>${t}</strong><small>${s}</small></button>`).join('')}</div></div>`;
   $('[data-back]').onclick = pickHero;
-  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const fin = () => (Object.keys(store.d.lessons).length ? begin() : pickLevel()); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
+  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const fin = () => einrichten(app, () => (Object.keys(store.d.lessons).length ? begin() : pickLevel()), pickInput); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
 }
 async function micTest(done) {
   app.className = 'full'; app.innerHTML = `<div class="screen wel mt"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Hörprobe</h1><p>Leg das Handy nah ans Keyboard und erlaube gleich das Mikrofon. Der Ton bleibt auf deinem Gerät.</p></div><div class="keysbox" hidden></div><div class="meter" hidden><i></i></div><strong class="heard"></strong><p class="fb" aria-live="polite"></p><div class="foot col"><button class="btn" data-g>Mikrofon einschalten</button><button class="link" data-s>Ohne Mikrofon weiter</button></div></div>`;
@@ -785,6 +787,8 @@ input.onHeard(({ midi: m, src, down }) => {
   const b = [...app.querySelectorAll('.foot .btn:not(.ghost):not([disabled]), .daily .btn')].filter((x) => x.offsetParent).pop(); if (b) { b.classList.add('press'); setTimeout(() => { b.classList.remove('press'); b.click(); }, 140); }
 });
 input.onFound = micOk;
+// Kommt die Taste ganz links vor, flackert unten links kurz ein Licht. Niemand sagt etwas dazu
+input.onHeard(({ midi: m, src, down }) => { if (!down || src === 'mic' || !busy || !links() || m !== links()) return; const l = Object.assign(document.createElement('i'), { className: 'lampe' }); document.querySelector('.lampe')?.remove(); document.body.append(l); setTimeout(() => l.remove(), 1500); });
 // Mikrofon oder Keyboard fällt mitten im Spiel aus: anhalten und Bescheid sagen
 const hoert = () => busy || document.querySelector('.mt .meter:not([hidden])');
 input.onLost = () => { if (!hoert()) return; dispatchEvent(new Event('halt')); micAsk(); };

@@ -5,7 +5,7 @@ let list = readList() || { at: 'a', l: ['a'] };
 const ME = list.at, end = (id) => (id === 'a' ? '' : '.' + id), KEY = 'tastatour' + end(ME), OWN = 'tastatour-noten' + end(ME);
 const fresh = () => ({
   v: 1, name: '', ready: false,
-  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, text: true, lag: 0.06, view: 'help', theme: 'salbei', look: 'gruen', held: '', band: 'auto', sound: 'fluegel', midisound: false, vorlesen: false, groove: false, frei: false, symbols: 'de', small: false, tune: 0 },
+  settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, text: true, lag: 0.06, view: 'help', theme: 'salbei', look: 'gruen', held: '', band: 'auto', sound: 'fluegel', midisound: false, vorlesen: false, groove: false, frei: false, symbols: 'de', small: false, tune: 0, links: 0, rechts: 0 },
   hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
   passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {}, wacht: null,
@@ -155,8 +155,8 @@ export const BADGES = [
   { id: 'takes', pic: 'mic', title: 'Bühnenreif', text: 'Drei Aufnahmen im Konzert', test: (d) => (d.takes || 0) >= 3 },
   { id: 'gig', pic: 'star', title: 'Vorhang auf', text: 'Ein Konzert mit drei Stücken', test: (d) => (d.gigs || 0) >= 1 },
   { id: 'jagd', pic: 'eye', title: 'Notenfänger', text: '30 Noten in einer Notenjagd', test: (d) => Object.values(d.hunt).some((n) => n >= 30) },
-  { id: 'wache', pic: 'map', title: 'Wachposten', text: '5 Überfälle abgewehrt', test: (d) => (d.wacht?.n || 0) >= 5 },
-  { id: 'wache25', pic: 'map', title: 'Hüter der Tasten', text: '25 Überfälle abgewehrt', test: (d) => (d.wacht?.n || 0) >= 25 },
+  { id: 'wache', pic: 'map', title: 'Hausmusik', text: '5 Ständchen gespielt', test: (d) => (d.wacht?.n || 0) >= 5 },
+  { id: 'wache25', pic: 'map', title: 'Ehrenplatz', text: '25 Ständchen gespielt', test: (d) => (d.wacht?.n || 0) >= 25 },
   { id: 'monat', pic: 'flame', title: 'Eiserner Wille', text: '30 Übetage in Serie', test: () => streak() >= 30 },
 ];
 /** Neu verdiente Abzeichen */

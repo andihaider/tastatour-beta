@@ -3,7 +3,7 @@
 
 const FFT_N = 8192;
 
-class FFT {
+export class FFT {
   constructor(n) {
     this.n = n;
     this.cos = new Float32Array(n / 2);
