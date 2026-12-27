@@ -39,6 +39,9 @@ export function share(events, state, got, fault) {
   const out = {}; for (const h of ['r', 'l']) { const mine = events.filter((e) => e.notes.some((n) => n.hand === h)), extra = [...fault[h]].filter((e) => !mine.includes(e)).length, ok = mine.filter((e) => !fault[h].has(e) && (state.get(e.notes[0]) === 'ok' || e.notes.every((n) => n.hand !== h || got.get(e)?.has(n.midi)))).length; out[h] = { n: mine.length, ok: Math.max(0, ok - extra), acc: mine.length ? Math.max(0, ok - extra) / mine.length : 1 }; }
   const two = events.filter((e) => new Set(e.notes.map((n) => n.hand)).size > 1); out.both = { n: two.length, ok: two.filter((e) => state.get(e.notes[0]) === 'ok' && !fault.r.has(e) && !fault.l.has(e)).length }; return out;
 }
+/** Wie viele Töne zählen? In Ruhe nur die auf Anhieb richtigen. Im Takt ist ein Ton, vor dem erst eine falsche Taste kam, noch 40 % wert, sonst käme man mit wildem Drücken durch.
+ *  unsure: Fehlgriffe, die nur das Mikrofon gehört hat. Es irrt sich manchmal, darum bleibt jeder zehnte Ton frei */
+export function grade(mode, hits, total, bad, unsure = 0) { const slips = bad + Math.max(0, Math.ceil(unsure - total * .1)); return { slips, clean: Math.max(0, mode === 'wait' ? hits - bad : hits - slips * .6) }; }
 export class Player {
   constructor(root, o) {
     this.o = o; this.root = root; this.song = o.song; this.c = compile(o.song);
@@ -52,7 +55,7 @@ export class Player {
     this.names = this.paper ? false : pref === 'on' ? true : pref === 'off' ? false : o.names !== false;
     this.events = eventsOf(this.c, this.hands, this.from, this.to);
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
-    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.offs = new Map(); this.offsets = []; this.hits = 0; this.got = new Map(); this.fault = { r: new Set(), l: new Set() };
+    this.state = new Map(); this.errors = {}; this.bad = new Set(); this.slips = new Map(); this.unsure = new Set(); this.offs = new Map(); this.offsets = []; this.hits = 0; this.got = new Map(); this.fault = { r: new Set(), l: new Set() };
     const v = this.c.voices[0].bars; this.t0 = v[this.from].start; this.t1 = v[this.to].start + v[this.to].len;
     this.bpm = o.song.bpm * this.speed; this.groove = this.mode !== 'wait' && GROOVES[o.groove] ? o.groove : null;
     this.clicks = this.beats(); this.build(); this.start();
@@ -159,6 +162,8 @@ export class Player {
   half(e, m) { if (!this.got.has(e)) this.got.set(e, new Set()); this.got.get(e).add(m); }
   /** Wessen Patzer war das? Es zählt, wessen Töne im Umkreis eines Taktes näher liegen */
   blame(e, m) { if (!this.o.duo) return; const near = (h) => Math.min(99, ...this.notes.filter((n) => n.hand === h && Math.abs(n.t - e.t) <= this.c.barBeats).map((n) => Math.abs(n.midi - m))); this.fault[near('r') <= near('l') ? 'r' : 'l'].add(e); }
+  /** Übt man eine Hand und spielt die andere mit, sind deren Töne nicht falsch */
+  other(e, m) { return this.hands !== 'b' && this.notes.some((n) => n.hand !== this.hands && Math.abs(n.t - e.t) <= 1 && (n.midi - m) % 12 === 0); }
   /** Was stattdessen erklang, für die Auswertung */
   slip(e, m) { if (!this.slips.has(e)) this.slips.set(e, m); }
   advance(t, skipped) {
@@ -186,7 +191,7 @@ export class Player {
             const off = at - T; e.notes.forEach((n) => { this.state.set(n, 'ok'); this.keys.flash(n.midi, 'ok', 200); });
             this.offsets.push(off); this.offs.set(e, off); this.hits++; this.i++; this.streak(true); const o = off - lag; this.spark(e, Math.abs(o) < .07 ? 'Perfekt' : o < 0 ? 'Etwas früh' : 'Etwas spät');
           },
-          keep: this.o.duo, part: (m) => { this.half(e, m); if (this.o.duo) this.keys.flash(m, 'ok', 200); }, wrong: (m) => { this.blame(e, m); this.slip(e, m); this.keys.flash(m, 'bad', 250); },
+          keep: this.o.duo, part: (m) => { this.half(e, m); if (this.o.duo) this.keys.flash(m, 'ok', 200); }, wrong: (m, src) => { if (this.other(e, m)) return; this.blame(e, m); this.slip(e, m); this.keys.flash(m, 'bad', 250); if (src === 'mic') this.unsure.add(e); else this.err(e); },
         });
       }
       break;
@@ -300,17 +305,17 @@ export class Player {
     // zurück zum Taktanfang, ein Takt Vorlauf wäre sonst mitten im Lied
     const b = this.c.voices[0].bars.filter((x) => x.start <= this.pos).pop() || { start: this.t0 };
     const back = Math.max(this.t0 - this.c.barBeats, b.start - 1);
-    while (this.i > 0 && this.events[this.i - 1].t >= b.start - 1e-6) { const e = this.events[--this.i]; if (this.state.get(e.notes[0]) === 'ok') { this.hits--; this.offsets.pop(); } else if (this.bad.delete(e)) this.errors[e.bar]--; this.got.delete(e); this.fault.r.delete(e); this.fault.l.delete(e); e.notes.forEach((n) => this.state.delete(n)); }
+    while (this.i > 0 && this.events[this.i - 1].t >= b.start - 1e-6) { const e = this.events[--this.i]; if (this.state.get(e.notes[0]) === 'ok') { this.hits--; this.offsets.pop(); } if (this.bad.delete(e)) this.errors[e.bar]--; this.unsure.delete(e); this.slips.delete(e); this.got.delete(e); this.fault.r.delete(e); this.fault.l.delete(e); e.notes.forEach((n) => this.state.delete(n)); }
     this.startClock(back);
   }
   finish() {
     if (this.dead) return; this.stop();
-    const total = this.events.length, clean = this.mode === 'wait' ? this.hits - [...this.bad].filter((e) => this.state.get(e.notes[0]) === 'ok').length : this.hits;
+    const total = this.events.length, ok = (l) => [...l].filter((e) => this.state.get(e.notes[0]) === 'ok').length, { clean, slips } = grade(this.mode, this.hits, total, ok(this.bad), ok(this.unsure));
     const sorted = [...this.offsets].sort((a, b) => a - b), med = sorted.length ? sorted[sorted.length >> 1] : 0;
     // Mikrofon-Verzögerung dieses Handys langsam anlernen
     if (input.micOn() && sorted.length >= 8) { const s = store.d.settings; s.lag = Math.max(0, Math.min(.2, s.lag * .7 + med * .3)); store.save(); }
     const lag = input.micOn() ? store.d.settings.lag : outLag();
-    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: ((h, f) => (h && !h.ok ? h : f || h))(held(this.holds), feel(this.vels, this.c, this.hands)), from: this.from, to: this.to, bars: this.c.bars, song: this.song, ...(this.o.duo ? { duo: share(this.events, this.state, this.got, this.fault) } : {}),
+    this.o.onEnd?.({ acc: total ? clean / total : 1, errors: this.errors, slips, offset: med - lag, hits: this.hits, best: this.best || 0, total, mode: this.mode, speed: this.speed, hands: this.hands, view: this.view, touch: ((h, f) => (h && !h.ok ? h : f || h))(held(this.holds), feel(this.vels, this.c, this.hands)), from: this.from, to: this.to, bars: this.c.bars, song: this.song, ...(this.o.duo ? { duo: share(this.events, this.state, this.got, this.fault) } : {}),
       notes: this.events.map((e) => ({ bar: e.bar, t: e.t, notes: e.notes, ok: this.state.get(e.notes[0]) === 'ok', clean: this.state.get(e.notes[0]) === 'ok' && !this.bad.has(e), slip: this.slips.get(e) ?? null, off: this.offs.has(e) ? this.offs.get(e) - lag : null })) });
   }
   stop() { this.dead = true; this.offUp?.(); document.removeEventListener('visibilitychange', this.onHide); removeEventListener('halt', this.onHalt); cancelAnimationFrame(this.raf); input.clear(); stopAll(); }

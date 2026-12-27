@@ -5,7 +5,7 @@ import { playNote, now } from './audio.js';
 import { input } from './input.js';
 import { Keys } from './keys.js';
 import { horch, links, istLinks } from './links.js';
-import { F, fig, metro, page, panel, rect, fill, rays, raster, speed, pow, mo } from './comic.js';
+import { F, fig, metro, page, panel, rect, fill, rays, raster, speed, pow, say, mo } from './comic.js';
 const D = F.ink, U = F.red, H = F.white, G = F.teal;
 /** Kostüm je Stufe: [vor dem Gesicht, auf dem Kopf] */
 const HUT = [
@@ -79,14 +79,16 @@ export function klavier(n = freed(), from = n) {
 }
 export const bar = (v, from = v) => `<div class="kraft" role="img" aria-label="Kraft ${Math.round(v)} Prozent"><i style="--a:${from}%;--b:${v}%;width:${v}%"></i></div>`;
 const boom = (good) => (good ? [[48, 0], [55, .05], [60, .1], [67, .16]] : [[49, 0], [48, .12]]).forEach(([m, t]) => playNote(m, { t: now() + t, dur: .4, vel: .5 }));
+/** Basso fragt dich nach seinem Ton: Eine Taste kann sich nicht selbst spielen. [Bild, darüber] */
+export const fehlt = () => [fill(10, 10, 340, 280, F.night) + raster(10, 10, 340, 280, F.ink, { dir: 270, max: 7, o: .7 }) + `<path d="M60 10L10 290h190L140 10z" fill="${F.sand}" opacity=".3"/>` + metro(262, 284, 1.05, { mad: true, arm: -30, c: 'still' }) + mo('li', 0, fig('basso', 104, 284, { s: 1.24, mood: 'mut', arm: 'faust', bein: 'breit', c: 'still' }), { x: '-130px' }), say(134, 46, ['MEIN TON FEHLT NOCH.', 'SPIELST DU IHN?'], [112, 112], { size: 15 })];
 /** Der letzte Schlag: Beethovens Anfang bleibt auf einem offenen Akkord stehen, die Musik bricht ab. Dann kommt der Comic „Der letzte Ton“, und danach fehlt nur noch die Taste ganz links. Hier kann man nicht mehr verlieren */
 async function schlag(step, root) {
   const { story } = await import('./story.js'), d = document.createElement('div'); input.clear(); root.append(d); await new Promise((ok) => story(d, ok, { heft: 'stille', end: 'Jetzt du' })); d.remove(); if (!step.isConnected) return;
   const bild = (el, inner, over) => { el.innerHTML = page([panel(rect(10, 10, 340, 280), inner, over)], 300); el.querySelector('.pnl').classList.add('an'); };
   return new Promise((done) => {
-    step.className = 'step schlag'; step.innerHTML = '<div class="szene"></div><div class="txt mid"><h2>Spiel die Taste ganz links</h2><p class="fb" aria-live="polite">Nur sie. Alle anderen sind still.</p></div><div class="keysbox"></div><div class="foot" hidden><button class="btn">Weiter</button></div>';
+    step.className = 'step schlag'; step.innerHTML = '<div class="szene"></div><div class="txt mid"><small>Jetzt bist du dran</small><h2>Spiel die Taste ganz links</h2><p class="fb" aria-live="polite">Nur sie. Alle anderen sind still.</p></div><div class="keysbox"></div><div class="foot" hidden><button class="btn">Weiter</button></div>';
     const q = (x) => step.querySelector(x), szene = q('.szene'), am = input.mode === 'touch' ? 0 : links(), lo = am || 36, keys = new Keys(q('.keysbox'), lo, lo + (innerWidth < 600 ? 12 : 24)); let over = false, fehl = 0;
-    bild(szene, fill(10, 10, 340, 280, F.night) + raster(10, 10, 340, 280, F.ink, { dir: 270, max: 7, o: .7 }) + `<path d="M60 10L10 290h190L140 10z" fill="${F.sand}" opacity=".3"/>` + metro(262, 284, 1.05, { mad: true, arm: -30, c: 'still' }) + mo('li', 0, fig('basso', 104, 284, { s: 1.24, mood: 'mut', arm: 'faust', bein: 'breit', c: 'still' }), { x: '-130px' }));
+    bild(szene, ...fehlt());
     input.quiet(.6); keys.mark(keys.lo, 'l');
     const sieg = (m) => { if (over) return; over = true; off(); input.clear(); treffer(m); }, tipp = (m) => { if (over || !step.isConnected) return; if (++fehl === 3) notaus(); q('.fb').textContent = m && m > lo ? 'Noch weiter links. Bis keine Taste mehr kommt.' : m ? 'Fast. Es ist die allererste.' : 'Noch einmal, ruhig kräftig.'; };
     // Niemand soll am letzten Ton hängen bleiben, nur weil ein Mikrofon ihn nicht versteht
@@ -98,21 +100,21 @@ async function schlag(step, root) {
       [r, r + 7, r + 12, r + 16, r + 19, r + 24, r + 28].forEach((m, i) => playNote(m, { t: t + 1.6 + i * .06, dur: 3.4, vel: .5 })); input.quiet(6);
       const teil = [[-120, -60, -200], [-70, -150, 160], [60, -170, -120], [120, -90, 220], [-140, 30, 90], [130, 40, -170], [10, -190, 60]].map(([x, y, w], i) => `<g transform="translate(${200 + x * .9} ${170 + y * .75}) rotate(${w})">${mo('teil', 0, `<path d="${['M-18-9L12-13L20 7L-8 11z', 'M-10-14L14-6L6 14L-14 8z'][i % 2]}" fill="${i % 3 ? F.wood : F.orange}" stroke="${F.ink}" stroke-width="3.500"/>`)}</g>`).join('');
       step.classList.add('bumm'); bild(szene, fill(10, 10, 340, 280, F.sand) + rays(200, 160, 17, F.orange) + raster(10, 10, 340, 280, F.red, { dir: 90, max: 5, o: .6 }) + speed(200, 150, 110, 60) + metro(238, 290, .96, { wach: false, arm: 78 }) + teil, fig('basso', 82, 290, { s: 1.06, mood: 'lach', arm: 'hoch', c: 'wipp' }) + pow('BOMMM!', 226, 112, 158, { size: 52, rot: -6 }));
-      keys.clear(); keys.mark(keys.lo, 'ok'); q('.notaus')?.remove(); q('h2').textContent = 'Das war Bassos Ton'; q('.fb').innerHTML = 'So lange hat er gewartet.<br>Jetzt haben ihn alle gehört.';
+      keys.clear(); keys.mark(keys.lo, 'ok'); q('.notaus')?.remove(); q('small')?.remove(); q('h2').textContent = 'Das war Bassos Ton'; q('.fb').innerHTML = 'So lange hat er gewartet.<br>Jetzt haben ihn alle gehört.';
       setTimeout(() => { if (!step.isConnected) return; q('.keysbox').remove(); q('.foot').hidden = false; q('.btn').onclick = done; q('.btn').focus({ preventScroll: true }); }, 2600);
     };
   });
 }
 /** Kampf durch eine Prüfung. Bei 75 % über alle Aufgaben ist seine Kraft genau weg, wie bei der Prüfung selbst */
-export function fight(root, si, n, { ernst = true } = {}) {
-  const P = power(si) || 50, need = n * .75; let sum = 0, hits = 0, tries = 0, part = 0, face = 0, hp = P; const at = (s) => Math.max(0, P * (1 - s / need)), box = document.createElement('div'); box.className = 'bossbox'; box.setAttribute('aria-hidden', 'true'); root.append(box);
+export function fight(root, si, n, { ernst = true, bisher = 0 } = {}) {
+  const P = power(si) || 50, need = n * .75; let sum = bisher, hits = 0, tries = 0, part = 0, face = 0, hp = Math.max(0, P * (1 - bisher / need)); const at = (s) => Math.max(0, P * (1 - s / need)), box = document.createElement('div'); box.className = 'bossbox'; box.setAttribute('aria-hidden', 'true'); root.append(box);
   const paint = (mood) => { box.innerHTML = fies(mood, si) + bar(Math.max(3, hp)); }, show = (mood) => { paint(mood); clearTimeout(face); face = setTimeout(() => paint(hp < P * .35 ? 'wut' : 'lacht'), 650); }; paint('lacht');
   root.addEventListener('answer', ({ detail: d }) => { if (d.part !== null) part = d.part; if (d.ok === null) return; tries++; if (d.ok) hits++; hp = Math.min(hp, at(sum + Math.min(1, part) * (hits / tries))); show(d.ok ? 'treffer' : 'lacht'); });
   return {
     get left() { return Math.round(at(sum)); }, get start() { return P; }, end() { clearTimeout(face); box.remove(); },
     /** Nach jeder Aufgabe: Schlagabtausch zum Ansehen */
-    async round(step, score, last) {
-      const a = at(sum); sum += score; hits = tries = part = 0; const over = last && sum >= need, b = over ? 0 : Math.max(last ? at(sum) : 3, at(sum)); hp = b; box.hidden = true; if (last) return ernst && over && si === 15 && enthuellt() ? schlag(step, root) : undefined;
+    async round(step, score, last, gut = true) {
+      const a = at(sum); sum += score; hits = tries = part = 0; const over = last && gut && sum >= need, b = over ? 0 : Math.max(last ? at(sum) : 3, at(sum)); hp = b; box.hidden = true; if (last) return ernst && over && si === 15 && enthuellt() ? schlag(step, root) : undefined;
       const good = score >= .6, B = boss(si), tick = si === 15 && enthuellt(); step.className = 'step result hieb'; step.innerHTML = `<div class="txt big mid"><p class="bub">${good ? B[2] : score >= .3 ? (tick ? 'Tick. Nur ein Kratzer.' : 'Ha! Nur ein Streifschuss!') : tick ? 'Tack. Tack. Tack. Daneben.' : 'Hahaha! Daneben!'}</p>${fies(good ? 'treffer' : 'lacht', si, good ? 'hit' : 'haha')}${bar(b, a)}<h2>${good ? 'Treffer!' : score >= .3 ? 'Knapp getroffen' : 'Das ging vorbei'}</h2><p>Noch ${Math.max(1, Math.round(b))} % Kraft</p></div><div class="foot"><button class="btn">Weiter angreifen</button></div>`;
       boom(good); await new Promise((ok) => (step.querySelector('.btn').onclick = ok)); box.hidden = false; paint('lacht');
     },

@@ -42,12 +42,15 @@ export const SKILLS = [
 ];
 export const skillById = (id) => SKILLS.find((s) => s.id === id);
 export const skillOf = (id) => (store.d.skills[id] ||= { lv: 1, ok: 0, bad: 0, day: '' });
+/** Prüfung geschafft? Im Schnitt 75 %, und das Schlussstück mindestens 60 %. teile: [Name, Wert, Lied] */
+export const bestanden = (teile) => { const v = teile.map((t) => t[1]), lied = teile.filter((t) => t[2]).at(-1); return !!v.length && v.reduce((a, b) => a + b, 0) / v.length >= .75 && (!lied || lied[1] >= .6); };
 export const lessonDone = (id) => !!store.d.lessons[id] || (LESSONS.find((l) => l.id === id)?.stage ?? 99) < store.d.passed;
 /** So weit darf eine Leiter dem Lernpfad vorauslaufen */
 export const capOf = (id) => (store.d.settings.unlock ? skillById(id).max : id === 'frei' ? Math.min(skillById(id).max, Math.ceil(stageNow() / 2)) : Math.min(skillById(id).max, stageNow() + (id === 'gehoer' || id === 'harmonie' ? 1 : 0)));
-/** Ergebnis werten: zweimal ab 85 % hebt eine Stufe, zweimal unter 50 % senkt sie */
-export function rateSkill(id, score) {
+/** Ergebnis werten: zweimal ab 85 % hebt eine Stufe, zweimal unter 50 % senkt sie. leer: es wurde gar nicht gespielt, dann ändert sich nichts */
+export function rateSkill(id, score, leer = false) {
   const s = skillOf(id), k = skillById(id), before = s.lv; s.day = dayKey();
+  if (leer) return { up: false, down: false, lv: s.lv, ok: s.ok, wait: false };
   if (score === null || score >= .85) { s.ok++; s.bad = 0; } else if (score < .5) { s.bad++; s.ok = 0; }
   if (s.ok >= 2) { s.ok = 0; if (s.lv < k.max && s.lv >= capOf(id)) s.wait = true; else if (s.lv < k.max) { s.lv++; s.wait = false; } else s.top = true; } else if (s.bad >= 2) { s.bad = 0; if (s.lv > 1) s.lv--; }
   s.best = Math.max(s.best || 1, s.lv); store.save(); return { up: s.lv > before, down: s.lv < before, lv: s.lv, ok: s.ok, wait: !!s.wait && s.lv >= capOf(id) && s.lv < k.max };

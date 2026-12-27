@@ -10,12 +10,15 @@ import { hue, veil } from './look.js';
 import { audio, now, playNote, stopAll } from './audio.js';
 import { input } from './input.js';
 import { store } from './store.js';
+import { keepDraft } from './original.js';
 import { icon, esc, onLeave, wake, sheet, toast } from './ui.js';
 
 const fail = (t) => Object.assign(new Error(t), { user: t }), MAX = 12 * 60, MOBIL = () => /iPhone|iPad|Android|Mobile/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const isAudio = (f) => !/\.(mid|midi|kar|json|xml|musicxml|mxl|pdf)$/i.test(f.name) && ((/^(audio|video)\//.test(f.type) && !/midi/.test(f.type)) || /\.(mp3|m4a|m4b|aac|wav|aiff?|aifc|ogg|oga|opus|flac|caf|webm|mp4|mov|3gp|wma)$/i.test(f.name));
+/** Länge in Sekunden, ohne die ganze Datei zu entpacken. 0: unbekannt */
+const dauer = (file) => new Promise((ok) => { let u = null; const a = document.createElement('audio'), end = (v) => { clearTimeout(t); a.onloadedmetadata = a.onerror = null; a.removeAttribute('src'); if (u) URL.revokeObjectURL(u); ok(Number.isFinite(v) ? v : 0); }, t = setTimeout(end, 4000, 0); a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); u = URL.createObjectURL(file); a.src = u; });
 export async function decode(file) {
-  if (file.size > 3e8) throw fail('Die Datei ist zu groß. Speichere die Aufnahme als MP3 oder schneid sie kürzer.'); let b; const buf = await file.arrayBuffer();
+  if (file.size > 3e8) throw fail('Die Datei ist zu groß. Speichere die Aufnahme als MP3 oder schneid sie kürzer.'); if ((await dauer(file)) > MAX) throw fail(`Die Aufnahme ist länger als ${MAX / 60} Minuten. Schneid sie zuerst kürzer.`); let b; const buf = await file.arrayBuffer();
   try { b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(buf); } catch { throw fail('Dieses Tonformat kann dein Gerät nicht lesen. Nimm am besten MP3, M4A oder WAV.'); }
   if (b.duration < 2) throw fail('Die Aufnahme ist zu kurz.'); if (b.duration > MAX) throw fail(`Die Aufnahme ist länger als ${MAX / 60} Minuten. Schneid sie zuerst kürzer.`); return b;
 }
@@ -77,24 +80,27 @@ export function recordPage(root, exit, save) {
   q('[data-r]').onclick = async () => {
     if (rec) return stop(); q('[data-r]').disabled = true; audio();
     try { if (!window.MediaRecorder) throw 0; await input.startMic(); if (gone) return quiet(); const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t)), parts = []; rec = new MediaRecorder(input.stream(), { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 192000 }); rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-      rec.onstop = () => { if (gone) return; const s = now() - t0; quiet(); if (s < 3) { rec = null; q('[data-r]').disabled = false; q('[data-r]').textContent = 'Aufnahme starten'; LV.length = 0; return say('Das war zu kurz', 'Nimm wenigstens ein paar Sekunden auf.'); } const d = new Date(); hearPage(root, exit, new File(parts, `Aufnahme vom ${d.getDate()}.${d.getMonth() + 1}.`, { type: rec.mimeType }), save, true); };
+      rec.onstop = async () => { if (gone) return; const s = now() - t0; quiet(); if (s < 3) { rec = null; q('[data-r]').disabled = false; q('[data-r]').textContent = 'Aufnahme starten'; LV.length = 0; return say('Das war zu kurz', 'Nimm wenigstens ein paar Sekunden auf.'); } const d = new Date(), f = new File(parts, `Aufnahme vom ${d.getDate()}.${d.getMonth() + 1}.`, { type: rec.mimeType }), id = await keepDraft(store.me, f); /* Erst sichern, dann rechnen: So geht nichts verloren, wenn danach etwas schiefgeht */ if (gone) return; hearPage(root, exit, f, (o, t) => save(o, { ...t, draft: id }), true, null, !!id); };
       const c = audio(); an = c.createAnalyser(); an.fftSize = 2048; node = c.createMediaStreamSource(input.stream()); node.connect(an); rec.start(1000); t0 = now(); wake(true); say('Ich nehme auf', 'Spiel oder lass das Lied laufen. Tipp auf „Fertig“, wenn es aus ist.'); q('[data-r]').textContent = 'Fertig'; frame();
     } catch { rec = null; quiet(); if (cv.isConnected) say('Ich darf nicht mithören', 'Erlaube das Mikrofon in den Einstellungen des Browsers und versuch es noch einmal.'); } q('[data-r]') && (q('[data-r]').disabled = false);
   };
 }
 /** save(stück, { file, notes, p, other }) legt das fertige Stück ab. old: ein schon gespeichertes Stück noch einmal prüfen, { id, title, notes, p, other }. go: gleich loslegen, ohne nachzufragen (nur wenn nichts zu laden ist) */
-export function hearPage(root, exit, file, save, own, old) {
+export function hearPage(root, exit, file, save, own, old, safe) {
   let dead = false, buf = null, off = () => {}; const q = (x) => root.querySelector(x), id = old?.id || 'own-' + Date.now().toString(36), keep = setInterval(() => (input.lastActive = now()), 5000), end = () => { dead = true; off(); clearInterval(keep); };
   onLeave(end); const leave = () => { end(); exit(); };
   const shell = (html, title, sub = '') => { root.innerHTML = `<header class="top"><button class="ic" data-x aria-label="Zurück">${icon('back')}</button><button class="tt" data-l><strong>${esc(title)}</strong><small>${sub}</small></button></header>${html}`; q('[data-x]').onclick = leave; };
-  const sorry = (t) => { if (!root.isConnected) return; shell(`<div class="step"><div class="txt big"><h2>Das hat nicht geklappt</h2><p>${esc(t)}</p></div><div class="foot"><button class="btn" data-b>Zurück</button></div></div>`, nice(file.name)); q('[data-b]').onclick = leave; };
+  let last = null;
+  const sorry = (t) => { if (!root.isConnected) return; shell(`<div class="step"><div class="txt big"><h2>Das hat nicht geklappt</h2><p>${esc(t)}</p>${safe ? '<p class="cap">Deine Aufnahme ist gesichert. Du findest sie unter Lieder.</p>' : ''}</div><div class="foot col"><button class="btn" data-n>Noch einmal versuchen</button><button class="btn ghost" data-b>Zurück</button></div></div>`, nice(file.name)); q('[data-b]').onclick = leave; q('[data-n]').onclick = () => last(); };
   const open = async () => {
+    last = open;
     shell('<div class="step"><div class="txt big"><h2>Ich öffne die Aufnahme</h2><p>Einen Moment.</p></div></div>', nice(file.name));
     try { buf = await decode(file); } catch (e) { return sorry(e.user || 'Diese Datei konnte ich nicht öffnen.'); } if (dead) return; if (old) return check(old.notes, old.p, old.other);
     const g = await card(), miss = await missing({ ...need(!!g, g?.f16), ...REST }), min = Math.max(1, Math.round((buf.duration / 8) * (g ? (MOBIL() ? 3 : 1.2) : MOBIL() ? 14 : 5) / 60)); if (dead) return; if (own && !miss) return work();
     shell(`<div class="step ho"><div class="txt big"><h2>Soll ich die Noten aufschreiben?</h2><p>Ich höre mir die Aufnahme an und schreibe jeden Ton auf. Am besten klappt das, wenn nur ein Klavier spielt. Gesang, Schlagzeug und andere Instrumente bringen mich durcheinander.</p><p class="cap">${min < 2 ? 'Das dauert ungefähr eine Minute.' : `Das dauert ungefähr ${min} Minuten.`} Lass die App dabei offen.${miss ? ` Beim ersten Mal lade ich ${MB(miss)} dazu, danach geht es ohne Internet.` : ''} Die Aufnahme bleibt auf deinem Gerät.</p></div><div class="foot"><button class="btn" data-g>Noten aufschreiben</button></div></div>`, nice(file.name), time(buf.duration)); q('[data-g]').onclick = work;
   };
   const work = async () => {
+    last = work;
     audio(); wake(true); let got = [], st = { step: 'start' };
     shell('<div class="step ho"><canvas class="ho-r" role="img" aria-label="Bisher gehörte Töne"></canvas><div class="txt ho-w" aria-live="polite"><h2></h2><p></p></div><div class="meter"><i></i></div><div class="foot"><button class="btn ghost" data-b>Abbrechen</button></div></div>', nice(file.name), time(buf.duration)); q('[data-b]').onclick = leave;
     // Wellenbild als Hintergrund, gehörte Töne darüber

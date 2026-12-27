@@ -34,6 +34,7 @@ export function readMidi(buf) {
     for (const [k, l] of on) while (l.length) { t = Math.max(t, l[0].t + div); off(k >> 7, k & 127); }
     last = Math.max(last, t / div); p = stop;
   }
+  for (const q of parts.values()) q.notes = q.notes.filter((n) => n.m >= 21 && n.m <= 108); // was kein Klavier hat, bleibt weg
   return { parts: [...parts.values()].filter((q) => q.ch !== 9 && q.notes.length), tempo, meters, keys, last };
 }
 const mean = (l) => l.reduce((a, n) => a + n.m, 0) / l.length;
@@ -42,6 +43,8 @@ function choose(parts) {
   const piano = parts.filter((q) => q.prog < 8); let l = piano.length ? piano : parts;
   const named = (re) => l.find((q) => re.test(q.name || '')), R = named(/\b(right|rh|r\.h\.|rechts|rechte)\b/i), L = named(/\b(left|lh|l\.h\.|links|linke)\b/i);
   if (R && L && R !== L) return [R, L];
+  // Gesang gehört nicht zum Klavier, wenn noch etwas anderes da ist
+  const spielt = l.filter((q) => !/gesang|voc|voice|sing|sopran|alto|tenor|choir|chor|lead|melod/i.test(q.name || '')); if (l.length > 2 && spielt.length) l = spielt;
   l = [...l].sort((a, b) => b.notes.length - a.notes.length); if (l.length > 1 && l[1].notes.length < l[0].notes.length * .04) l = l.slice(0, 1);
   return l.slice(0, 2).sort((a, b) => mean(b.notes) - mean(a.notes));
 }
@@ -91,6 +94,7 @@ export const parseMidi = (buf, name) => write(readMidi(buf), name);
 /** Rohdaten in Schlägen → Stück der App. Auch für Töne aus einer Aufnahme (hoeren.js) */
 export function write(raw, name = 'Stück', more = {}) {
   const pick = choose(raw.parts); if (!pick.length) throw fail('In der Datei sind keine Noten.');
+  const ohne = raw.parts.filter((q) => !pick.includes(q)).map((q, i) => q.name?.trim() || `Spur ${i + 1}`).slice(0, 4).map((x) => x.slice(0, 30));
   let list = pick.length > 1 ? pick.flatMap((q, i) => q.notes.map((n) => ({ ...n, h: i ? 'l' : 'r' }))) : pick[0].notes.map((n) => ({ ...n, h: 'r' }));
   if (list.length > 12000) throw fail('Das Stück ist zu lang.');
   list.sort((a, b) => a.t - b.t || a.m - b.m); const loose = snap(list.filter((n) => n.h === 'r').concat()) * 1; const looseL = list.some((n) => n.h === 'l') ? snap(list.filter((n) => n.h === 'l')) : 0;
@@ -116,5 +120,5 @@ export function write(raw, name = 'Stück', more = {}) {
   }
   const dur = raw.tempo.sort((a, b) => a[0] - b[0]).map(([t, b], k, l) => [(l[k + 1]?.[0] ?? Math.max(raw.last, t + 1)) - t, b]).sort((a, b) => b[0] - a[0])[0]?.[1] || 80;
   const rough = Math.max(loose, looseL) > .035, title = name.replace(/\.[^.]+$/, '').replace(/[_]+|\s+/g, ' ').replace(/ ?- ?(?=\S)/g, (x) => (x.trim() === x ? ' ' : ' - ')).trim() || 'Stück';
-  return build(list, bars, { id: 'own-' + Date.now().toString(36), title: (title[0].toUpperCase() + title.slice(1)).slice(0, 80), by: 'Eigene Noten', level: 99, bpm: Math.round(Math.max(20, Math.min(300, dur))), key: keyOf(list, raw.keys[0]), meter, rough: rough || undefined, ...more });
+  return build(list, bars, { id: 'own-' + Date.now().toString(36), title: (title[0].toUpperCase() + title.slice(1)).slice(0, 80), by: 'Eigene Noten', level: 99, bpm: Math.round(Math.max(20, Math.min(300, dur))), key: keyOf(list, raw.keys[0]), meter, rough: rough || undefined, ...(ohne.length ? { ohne } : {}), ...more });
 }

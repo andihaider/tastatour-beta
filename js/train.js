@@ -128,7 +128,7 @@ function jam(root, s) {
     const band = (bar) => playBar(groove, [ch[bar % ch.length]], ch[(bar + 1) % ch.length], (b) => T(bar * len + b), { drums: true, bass: true, comp: true, same: same(ch.map((c) => [c]), bar) }, bar, bar === total - 1 || (ch.length > 2 && (bar + 1) % ch.length === 0));
     const stop = () => { run = false; off?.(); stopAll(); if (!root.isConnected) return; const part = n ? Math.round((good / n) * 100) : 0;
       fb.textContent = s.plain && n ? 'Das hast du gerade selbst erfunden.' : mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
-      g.textContent = 'Weiter'; g.onclick = () => done({ score: null, jam: true }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
+      g.textContent = 'Weiter'; const leer = mic ? bars < total / 2 : n < 8; g.onclick = () => done({ score: null, jam: true, leer }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
     const go = () => {
       run = true; n = good = onChord = bars = 0; quietBars = new Set(); start = now() + .3 + (len * 60) / bpm; next = 0; lastBar = -1; q('[data-q]').hidden = true; g.textContent = 'Stopp'; g.onclick = stop; fb.textContent = 'Zähl mit …';
       for (let k = -len; k < 0; k++) click(T(k), k === -len);

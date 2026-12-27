@@ -10,7 +10,7 @@ const fresh = () => ({
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
   passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {}, wacht: null,
 });
-const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/;
+const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/, ID = /^[\w:.+~-]{1,80}$/;
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** Gespeichertes übernehmen, aber nur Felder mit passender Form. Ein kaputtes Feld legt so nie die App lahm */
 const merge = (raw) => {
@@ -23,6 +23,12 @@ const merge = (raw) => {
   for (const k of ['days', 'xpDays', 'hunt']) for (const x in o[k]) if (!Number.isFinite(o[k][x]) || (k !== 'hunt' && !DAY.test(x))) delete o[k][x];
   if (o.wacht && !(plain(o.wacht) && plain(o.wacht.last) && Number.isInteger(o.wacht.si) && o.wacht.si >= 0 && Number.isFinite(o.wacht.n))) o.wacht = null;
   if (o.saved && !DAY.test(o.saved)) delete o.saved;
+  // Eine Sicherung kann von irgendwoher kommen: Kennungen und Zahlen landen in der Seite, darum nur harmlose Formen annehmen
+  o.own = o.own.filter((x) => plain(x) && ID.test(x.id) && ['bpm', 'key', 'level'].every((k) => x[k] === undefined || Number.isFinite(x[k])) && (x.meter === undefined || (Array.isArray(x.meter) && x.meter.every(Number.isFinite)))); for (const k of ['songs', 'lessons', 'skills', 'parts', 'etudes', 'resume', 'redo', 'gifts']) for (const x in o[k]) if (!ID.test(x)) delete o[k][x];
+  for (const x in o.etudes) if (!Number.isFinite(o.etudes[x])) delete o.etudes[x];
+  for (const x in o.resume) { const r = o.resume[x]; if (!plain(r) || !Number.isInteger(r.i) || r.i < 0 || !Array.isArray(r.scores) || !r.scores.every(Number.isFinite) || (r.parts !== undefined && !(Array.isArray(r.parts) && r.parts.every((p) => Array.isArray(p) && Number.isFinite(p[1]) && [p[0], p[2] ?? ''].every((t) => typeof t === 'string' && !/[<>&"]/.test(t)))))) delete o.resume[x]; }
+  for (const k of ['songs', 'lessons', 'skills']) for (const x in o[k]) for (const y in o[k][x]) { const v = o[k][x][y]; if (typeof v === 'string' && /[<>"]/.test(v)) delete o[k][x][y]; }
+  for (const k in o.settings) if (typeof o.settings[k] === 'string' && /[<>"]/.test(o.settings[k])) o.settings[k] = f.settings[k] ?? '';
   if (o.film) { if (!plain(o.film) || !plain(o.film.L)) delete o.film; else for (const x in o.film.L) if (!plain(o.film.L[x])) delete o.film.L[x]; else for (const y in o.film.L[x]) if (!Array.isArray(o.film.L[x][y]) || !o.film.L[x][y].every((n) => plain(n) && [n.s, n.d, n.m].every(Number.isFinite))) delete o.film.L[x][y]; }
   return o;
 };
