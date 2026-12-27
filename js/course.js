@@ -151,12 +151,12 @@ export const STAGES = [
   ] },
   { title: 'Beide Hände', text: 'Erst abwechselnd, dann zusammen, dazu die schwarzen Tasten', lessons: [
     { id: 'pingpong', title: 'Abwechselnd', steps: [
-      { t: 'info', title: 'Zwei Systeme, zwei Hände', text: 'Oben steht, was rechts spielt (orange), unten, was links spielt (blau). Hier sind die Hände noch nacheinander dran.', pic: { k: 'grand' } },
+      { t: 'info', title: 'Zwei Systeme, zwei Hände', text: 'Oben steht, was die rechte Hand spielt, unten, was die linke spielt. Jede Hand hat ihre eigene Farbe. Hier sind die Hände noch nacheinander dran.', pic: { k: 'grand' } },
       { t: 'play', song: 'pingpong', mode: 'wait' },
       { t: 'play', song: 'pingpong', mode: 'tempo', speed: .75 },
     ] },
     { id: 'spiegel', title: 'Zusammen', steps: [
-      { t: 'info', title: 'Geduld, das ist die größte Hürde', text: 'Beide Hände gleichzeitig fühlt sich am Anfang für alle komisch an. Der Trick: jede Hand einzeln, bis sie von selbst läuft. Dann sehr langsam zusammen.', pic: { k: 'hands' } },
+      { t: 'info', title: 'Geduld, das ist die größte Hürde', text: 'Mit beiden Händen gleichzeitig zu spielen fühlt sich am Anfang für alle komisch an. Der Trick: jede Hand einzeln, bis sie von selbst läuft. Dann sehr langsam zusammen.', pic: { k: 'hands' } },
       { t: 'play', song: 'spiegel', mode: 'wait', hands: 'r' },
       { t: 'play', song: 'spiegel', mode: 'wait', hands: 'l' },
       { t: 'play', song: 'spiegel', mode: 'wait', hands: 'b' },
@@ -172,6 +172,7 @@ export const STAGES = [
     { id: 'kreuz', title: 'Kreuz und Be', steps: [
       { t: 'info', title: 'Kreuz: eine Taste nach rechts', text: 'Ein Kreuz vor der Note schiebt sie zur nächsten Taste nach rechts, meistens eine schwarze. Aus F wird Fis, aus D wird Dis.', pic: { k: 'staff', notes: 'f4 f#4', names: true } },
       { t: 'info', title: 'Be: eine Taste nach links', text: 'Ein Be schiebt die Note eine Taste nach links. Meistens hängst du -es an: Aus D wird Des, aus G wird Ges. Kurz sind nur Es und As. Und aus H wird einfach B.', pic: { k: 'staff', notes: 'e4 eb4 b4 bb4', names: true } },
+      { t: 'info', title: 'Eine Taste, zwei Namen', text: 'Fis und Ges sind dieselbe Taste, genauso Dis und Es. Wie sie heißt, hängt davon ab, woher du kommst: von unten mit Kreuz, von oben mit Be.', pic: { k: 'staff', notes: 'f4 f#4 g4 gb4', names: true } },
       { t: 'info', title: 'Das Auflösungszeichen', text: 'Ein Kreuz oder Be gilt bis zum nächsten Taktstrich, für alle Noten auf derselben Höhe. Das eckige Zeichen hebt es wieder auf: Aus Fis wird wieder F.', pic: { k: 'staff', notes: 'f#4 g4 f4 e4', names: true } },
       { t: 'find', title: 'Finde die Taste', notes: ['f#4', 'bb4', 'c#4', 'g#4', 'd#4', 'f#4'], show: 'late' },
       { t: 'read', notes: ['f4', 'f#4', 'b4', 'bb4', 'g#4', 'a4'], n: 10 },
@@ -197,11 +198,11 @@ export const STAGES = [
     { id: 'fgdur', title: 'F-Dur und G-Dur', steps: [
       { t: 'info', title: 'Kurze Wege statt Sprünge', text: 'F-Dur besteht aus F, A und C. Damit die Hand kaum wandern muss, bleibt das C unten: C, F, A.', pic: { k: 'hand', left: true, seq: "c3'5 f3'2 a3'1 c3+f3+a3:2'521" } },
       seq('', { l: "c3+e3+g3:2'531 c3+f3+a3:2'521 | c3+e3+g3:4'531", title: 'C-Dur und F-Dur' }),
-      { t: 'info', title: 'G-Dur gleich nebenan', text: 'G-Dur besteht aus G, H und D. Der kleine Finger rutscht vom C einen halben Schritt nach links aufs H.', pic: { k: 'hand', left: true, seq: "b2'5 d3'2 g3'1 b2+d3+g3:2'521" } },
-      seq('', { l: "c3+e3+g3:2'531 b2+d3+g3:2'521 | c3+e3+g3:2'531 c3+f3+a3:2'521 | b2+d3+g3:2'521 c3+e3+g3:2'531", title: 'Drei Akkorde im Wechsel' }),
+      { t: 'info', title: 'G-Dur gleich nebenan', text: 'G-Dur besteht aus G, H und D. Der kleine Finger rutscht vom C eine Taste nach links aufs H.', pic: { k: 'hand', left: true, seq: "b2'5 d3'3 g3'1 b2+d3+g3:2'531" } },
+      seq('', { l: "c3+e3+g3:2'531 b2+d3+g3:2'531 | c3+e3+g3:2'531 c3+f3+a3:2'521 | b2+d3+g3:2'531 c3+e3+g3:2'531", title: 'Drei Akkorde im Wechsel' }),
     ] },
     { id: 'pop', title: 'Vier Akkorde für hundert Lieder', steps: [
-      { t: 'info', title: 'a-Moll macht es melancholisch', text: 'A, C und E ergeben a-Moll. Zusammen mit C, G und F hast du jetzt die vier Akkorde, auf denen unzählige Popsongs stehen: C, G, a-Moll, F.', pic: { k: 'hand', left: true, seq: "c3'5 e3'2 a3'1 c3+e3+a3:2'521" } },
+      { t: 'info', title: 'a-Moll macht es melancholisch', text: 'A, C und E ergeben a-Moll. Zusammen mit C, G und F hast du jetzt die vier Akkorde, auf denen unzählige Popsongs stehen: C, G, a-Moll, F.', pic: { k: 'hand', left: true, seq: "c3'5 e3'3 a3'1 c3+e3+a3:2'531" } },
       { t: 'listen', song: 'pop' },
       { t: 'play', song: 'pop', mode: 'wait', hands: 'l' },
       { t: 'play', song: 'pop', mode: 'tempo', hands: 'l', speed: .7 },
@@ -234,7 +235,7 @@ export const STAGES = [
     ] },
     { id: 'elise1', title: 'Für Elise, rechte Hand', big: true, steps: [
       { t: 'listen', song: 'elise1' },
-      { t: 'info', title: 'Das berühmte Hin und Her', text: 'Finger 5 und 4 wechseln zwischen E und Dis. Bleib locker im Handgelenk und fang langsam an.', pic: { k: 'hand', bpm: 76, seq: "e5'5 d#5'4 e5'5 d#5'4 e5'5 b4'1 d5'3 c5'2" } },
+      { t: 'info', title: 'Das berühmte Hin und Her', text: 'Finger 5 und 4 wechseln zwischen E und Dis. Bleib locker im Handgelenk und fang langsam an.', pic: { k: 'hand', bpm: 76, seq: "e5'5 d#5'4 e5'5 d#5'4 e5'5 b4'2 d5'4 c5'3 a4:2'1" } },
       { t: 'play', song: 'elise1', mode: 'wait' },
       { t: 'play', song: 'elise1', mode: 'tempo', speed: .6 },
     ] },

@@ -41,12 +41,13 @@ function put(ctx, path, x, y, s, col) { ctx.save(); ctx.translate(x, y); ctx.sca
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, Roboto, sans-serif';
 export const lowest = { r: 2, l: -10 }; // Stufe der untersten Linie (e4 bzw. g2)
 
-/** Canvas auf Gerätepixel bringen */
-export function fit(cv) {
+/** Canvas auf Gerätepixel bringen. gross: Auf Tablets wird das ganze Bild größer gezeichnet, w und h schrumpfen entsprechend */
+export function fit(cv, gross = false) {
   const r = Math.min(3, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h);
-  return { ctx, w, h };
+  const z = gross ? Math.max(1, Math.min(1.6, w / 500, h / 260)) : 1; if (z > 1) ctx.scale(z, z);
+  return { ctx, w: w / z, h: h / z, z };
 }
 
 export function layout(h, hands, names = true) {

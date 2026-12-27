@@ -11,7 +11,7 @@ import { toni, tiles, countUp, fanfare } from './fx.js';
 const SHARP = ['Fis', 'Cis', 'Gis', 'Dis', 'Ais', 'Eis', 'His'], FLAT = ['B', 'Es', 'As', 'Des', 'Ges', 'Ces', 'Fes'], und = (l) => (l.length < 2 ? l[0] : `${l.slice(0, -1).join(', ')} und ${l.at(-1)}`);
 const frac = (x) => { const f = ((x % 1) + 1) % 1; return f > .999 ? 0 : f; }, near = (a, b) => Math.abs(a - b) < .02;
 const pcRoot = (t) => pcOf(chordTones(t)[0].midi), ROOTS = [...'cdefgab'].flatMap((l) => ['', '#', 'b'].map((a) => l + a)).filter((r) => !['e#', 'b#', 'cb', 'fb'].includes(r)), TRI = ROOTS.flatMap((r) => ['', 'm'].map((q) => ({ n: r + q, pc: chordTones(r + q).map((x) => pcOf(x.midi)), f: fifthsOf(r, !!q) }))).filter((x) => Math.abs(x.f) < 8);
-const keyLesson = (k) => ({ 1: 'blatt7', '-1': 'blatt7', 2: 'dadur', 3: 'dadur', '-2': 'btonarten', '-3': 'btonarten', 4: 'zirkel', '-4': 'esas', 5: 'esas', '-5': 'esas' }[k] || 'fisdur');
+const keyLesson = (k) => ({ 1: 'blatt7', '-1': 'blatt7', 2: 'dadur', 3: 'dadur', '-2': 'btonarten', '-3': 'btonarten', 4: 'morgen', '-4': 'esas', 5: 'esas', '-5': 'esas' }[k] || 'fisdur');
 /** Töne je Hand zu gleichzeitigen Griffen gebündelt */
 function grips(c, h) { const m = new Map(); for (const n of c.notes) if (n.hand === h && !n.tied) { const k = n.t.toFixed(3); (m.get(k) || m.set(k, { t: n.t, bar: n.bar, n: [] }).get(k)).n.push(n); } return [...m.values()].sort((a, b) => a.t - b.t); }
 /** Akkord je Takt: aus Symbolen oder nach Gewicht der Töne geraten */
@@ -44,13 +44,13 @@ function scan(c) {
   let b;
   if (key) add('key', 0, `${Math.abs(key)} ${key > 0 ? (key > 1 ? 'Kreuze' : 'Kreuz') : 'Be'} am Anfang`, `${und((key > 0 ? SHARP : FLAT).slice(0, Math.abs(key)))} ${Math.abs(key) > 1 ? 'gelten' : 'gilt'} im ganzen Stück. Die Tonleiter dazu ist das beste Aufwärmen.`, keyLesson(key));
   if (c.meter[0] === 3 && c.meter[1] === 4) add('drei', 0, 'Drei Schläge im Takt', 'Die Eins ist schwer, zwei und drei sind leicht.', 'dreivier');
-  if (compound) add('sechs', 0, `${c.meter.join('/')}-Takt`, 'Je drei Achtel bilden einen Schwung. Zähl die Schwünge, nicht jedes Achtel.', 'greensleeves');
+  if (compound) add('sechs', 0, `${c.meter.join('/')}-Takt`, 'Je drei Achtel bilden einen Schwung. Zähl die Schwünge, nicht jede Achtel.', 'morgen');
   if (c.meter[0] === 5 || c.meter[0] === 7) add('fuenf', 0, `${c.meter[0]} Schläge im Takt`, `Zähl ${c.meter[0] === 5 ? 'drei plus zwei' : 'vier plus drei'}, dann verlierst du die Eins nicht.`, 'fuenfviertel');
   if (G.r.length && G.l.length) add('beide', Math.max(G.r[0].bar, G.l[0].bar), 'Beide Hände zusammen', 'Erst jede Hand allein, dann langsam zusammen. So merkst du dir beide.', 'ode');
   if (!compound && (b = first(ns, (n) => near(n.dur, .25), 4)) >= 0) add('16', b, 'Sechzehntel', 'Vier Töne auf einen Schlag. Zähl eins-e-und-e.', 'sechzehntel');
   else if (!compound && (b = first(ns, (n) => near(n.dur, .5), 2)) >= 0) add('8', b, 'Achtel', 'Zwei Töne auf einen Schlag. Zähl eins-und-zwei-und.', 'achtel');
   if (!compound && (b = first(ns, (n) => near(n.dur, .75), 2)) >= 0) add('punkt16', b, 'Punktierte Achtel', 'Lang und kurz. Der kurze Ton gehört schon zum nächsten Schlag.', 'punktachtel');
-  else if (!compound && (b = first(ns, (n) => near(n.dur, 1.5), 2)) >= 0) add('punkt', b, 'Punktierte Viertel', 'Halt den Ton anderthalb Schläge, dann kommt das Achtel auf „und“.', 'punkt');
+  else if (!compound && (b = first(ns, (n) => near(n.dur, 1.5), 2)) >= 0) add('punkt', b, 'Punktierte Viertel', 'Halt den Ton anderthalb Schläge, dann kommt die Achtel auf „und“.', 'punkt');
   if ((b = first(ns, (n) => third(n.dur), 3)) >= 0) add('tri', b, 'Triolen', 'Drei gleich lange Töne auf einen Schlag. Sprich dazu: Me-lo-die.', 'triolen');
   if (!compound && (b = first(ns, (n) => near(frac(n.t - off), .5) && (n.full || n.dur) > .99, 3)) >= 0) add('syn', b, 'Synkopen', 'Der Ton kommt zwischen den Schlägen und bleibt darüber liegen.', 'synkope');
   if ((b = first([...G.r, ...G.l].sort((x, y) => x.t - y.t), (g) => g.n.length > 2, 2)) >= 0) add('akk', b, 'Akkorde greifen', 'Drei Finger oder mehr fallen gleichzeitig. Forme den Griff schon in der Luft.', 'cdur');

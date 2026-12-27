@@ -9,7 +9,7 @@ const arc = (i, a, b) => { const p = (r, s) => { const w = ((i + s) * Math.PI) /
 const mid = (i, r) => { const w = (i * Math.PI) / 6; return [C + Math.sin(w) * r, C - Math.cos(w) * r]; };
 const name = (k, m) => { const n = nameP(rootP(tonicOf(k, m))); return m ? n.toLowerCase() : n; };
 /** Vorzeichen als Satz */
-export function signs(k) { if (!k) return 'Keine Vorzeichen, nur weiße Tasten'; const l = (k > 0 ? ORD.slice(0, k) : [...ORD].reverse().slice(0, -k).join('')).split('').map((x) => nameP({ letter: x, acc: Math.sign(k) })); return `${Math.abs(k) === 1 ? 'Ein' : ['', '', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs'][Math.abs(k)]} ${k > 0 ? (k === 1 ? 'Kreuz' : 'Kreuze') : 'B'}: ${l.join(', ')}`; }
+export function signs(k) { if (!k) return 'Keine Vorzeichen, nur weiße Tasten'; const l = (k > 0 ? ORD.slice(0, k) : [...ORD].reverse().slice(0, -k).join('')).split('').map((x) => nameP({ letter: x, acc: Math.sign(k) })); return `${Math.abs(k) === 1 ? 'Ein' : ['', '', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs'][Math.abs(k)]} ${k > 0 ? (k === 1 ? 'Kreuz' : 'Kreuze') : 'Be'}: ${l.join(', ')}`; }
 /** Akkorde der Tonart: Stufe und Symbol */
 export const family = (k, m) => (m ? [1, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6]).map((d) => [ROMAN(m)[d - 1], degreeChord(k, m, d)]);
 const ring = (s, t, dur) => [chordTones(s, 2)[0].midi, ...voicing(s, 55).map((x) => x.midi)].forEach((m, i) => playNote(m, { t, dur, vel: i ? .4 : .5 }));

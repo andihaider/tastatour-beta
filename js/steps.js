@@ -33,6 +33,7 @@ const parts = (label, rows) => `<svg viewBox="0 0 320 150" role="img" aria-label
 const PICS = {
   // Von der Seite: Unterarm waagerecht, Füße am Boden
   sitz: `<svg viewBox="0 0 320 210" role="img" aria-label="Aufrecht sitzen, Unterarme waagerecht, Füße am Boden"><path d="M10 200h300" stroke="#24352c" stroke-width="3" stroke-linecap="round"/><rect x="62" y="142" width="74" height="12" rx="6" fill="#8a9a83"/><path d="M74 154v44M124 154v44" stroke="#8a9a83" stroke-width="8" stroke-linecap="round"/><path d="M204 116h100v14H204z" fill="#fffdf8" stroke="#24352c" stroke-width="2.5"/><path d="M232 130v68M292 130v68" stroke="#24352c" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M112 132h62v56h18" stroke="#86b8de" stroke-width="20"/><path d="M106 128V74" stroke="#5f8f6b" stroke-width="32"/><path d="M110 70l6 36h88" stroke="#ec9f6e" stroke-width="15"/></g><circle cx="110" cy="32" r="20" fill="#ec9f6e"/><path d="M120 92h104" stroke="#24352c" stroke-width="2" stroke-dasharray="5 6"/></svg>`,
+  klick: way('60: zweimal sauber', '66: zweimal sauber', '72: hoppla, zurück auf 66', '66: sitzt, weiter auf 72'),
   tempo: way('Largo: sehr langsam', 'Andante: gehend', 'Moderato: mittel', 'Allegro: schnell'),
   fermate: `<svg viewBox="0 0 320 150" role="img" aria-label="Eine Note mit Fermate"><rect width="320" height="150" rx="18" fill="#fffdf8"/><g stroke="#8d968a" stroke-width="1.5">${[72, 84, 96, 108, 120].map((y) => `<path d="M14 ${y}h292"/>`).join('')}</g><g stroke="#24352c" fill="none"><ellipse cx="160" cy="102" rx="9" ry="6" stroke-width="3.5" transform="rotate(-20 160 102)"/><path d="M168 100V66" stroke-width="2.5"/><path d="M138 50a22 20 0 0 1 44 0" stroke-width="4" stroke-linecap="round"/></g><circle cx="160" cy="46" r="3.5" fill="#24352c"/><text x="40" y="52" style="font-size:18px;font-style:italic">rit.</text></svg>`,
   form: parts('Teil A, Teil B, Teil A', [[16, 90, 'A', '#ec9f6e', 'Thema'], [115, 90, 'B', '#86b8de', 'etwas Neues'], [214, 90, 'A', '#ec9f6e', 'Thema']]),
@@ -176,8 +177,9 @@ function rhythm(root, s) {
       const start = now() + .3 + (beats * 60) / bpm, T = (b) => start + (b * 60) / bpm, tol = Math.min(.17, 60 / bpm * Math.min(.24, Math.min(...ev.map((e, i) => (ev[i + 1]?.t ?? len) - e.t)) * .48)), lag = input.micOn() ? Math.max(store.d.settings.lag, outLag()) : outLag();
       for (let b = -beats; b < len - .01; b += ck) click(T(b), Math.abs(((b % beats) + beats) % beats) < .01);
       if (demo) ev.forEach((e) => playNote(67, { t: T(e.t), dur: .25 }));
-      const halt = () => { removeEventListener('halt', halt); if (id !== run) return; run++; stopAll(); off?.(); root.classList.remove('busy'); pad.classList.remove('tick'); lab.textContent = 'Bereit?'; };
-      addEventListener('halt', halt); let extra = 0; const hit = new Set(), offs = [];
+      const hide = () => { if (document.hidden) halt(); }, los = () => { removeEventListener('halt', halt); document.removeEventListener('visibilitychange', hide); };
+      const halt = () => { los(); if (id !== run) return; run++; stopAll(); off?.(); root.classList.remove('busy'); pad.classList.remove('tick'); lab.textContent = 'Bereit?'; };
+      addEventListener('halt', halt); document.addEventListener('visibilitychange', hide); let extra = 0; const hit = new Set(), offs = [];
       if (!demo) off = input.onTap((t, src) => {
         const at = t - (src === 'mic' ? store.d.settings.lag : outLag()); if (at < start - .3) return;
         const e = ev.filter((x) => !hit.has(x)).sort((a, b) => Math.abs(T(a.t) - at) - Math.abs(T(b.t) - at))[0];
@@ -185,11 +187,11 @@ function rhythm(root, s) {
         pad.classList.add('on'); setTimeout(() => pad.classList.remove('on'), 90);
       });
       const loop = () => {
-        if (id !== run || !root.isConnected) return removeEventListener('halt', halt); const pos = ((now() - start) * bpm) / 60; draw(pos);
+        if (id !== run || !root.isConnected) return los(); const pos = ((now() - start) * bpm) / 60; draw(pos);
         lab.textContent = pos < 0 ? Math.max(1, Math.floor((pos + beats) / ck) + 1) : demo ? 'Hör zu' : now() - wordT < .35 ? word : 'Tippen'; const bt = Math.floor(pos / ck + 1e-3); if (bt !== beat) { beat = bt; pad.classList.remove('tick'); void pad.offsetWidth; pad.classList.add('tick'); }
         if (!demo) ev.forEach((e) => { if (!hit.has(e) && now() > T(e.t) + tol + lag + .1) st.set(e.notes[0], COL.miss); });
         if (pos < len + .3) return requestAnimationFrame(loop);
-        removeEventListener('halt', halt); root.classList.remove('busy'); pad.classList.remove('tick'); if (demo) { lab.textContent = 'Bereit?'; return; }
+        los(); root.classList.remove('busy'); pad.classList.remove('tick'); if (demo) { lab.textContent = 'Bereit?'; return; }
         off(); const score = Math.max(0, (hit.size - extra * .5) / ev.length); best = Math.max(best, score);
         lab.textContent = score >= .8 ? 'Sitzt!' : `${hit.size} von ${ev.length} getroffen`; answer(root, score >= .8 ? true : score < .5 ? false : null, 1);
         const mean = offs.length ? offs.reduce((a, x) => a + x, 0) / offs.length : 0; say.textContent = score >= .95 ? 'Genau auf den Punkt.' : !offs.length ? 'Ich habe nichts gehört. Tipp auf die große Fläche oder spiel eine Taste.' : extra > ev.length / 2 ? 'Du hast öfter getippt, als Noten dastehen. Lange Noten nur einmal antippen und halten.' : mean < -.045 ? 'Du warst meistens etwas zu früh. Zähl laut mit und warte auf den Klick.' : mean > .045 ? 'Du warst meistens etwas zu spät. Tipp mit dem Klick, nicht danach.' : 'Die grauen Noten haben gefehlt. Zähl sie beim nächsten Mal laut mit.';
@@ -223,13 +225,13 @@ async function play(root, s, ctx) {
   await intro(root, s.mode === 'tempo'
     ? { kick: `Im Takt, ${HAND[hands]}`, title: song.title, text: `Ein Takt Vorlauf, dann läuft es durch. Tempo: ${Math.round(s.speed * 100)} %. Verspielt? Einfach weiterspielen.`, cta: 'Los geht’s' }
     : { kick: `In deinem Tempo, ${HAND[hands]}`, title: song.title, text: s.view === 'blind' ? 'Ohne Noten, aus dem Kopf. Wenn du hängst, hilft dir die App nach ein paar Sekunden.' : s.view === 'lead' ? 'Du siehst nur Melodie und Akkordsymbole. Den Akkord greifst du links selbst, jede Lage zählt.' : s.view === 'sheet' ? 'Diesmal siehst du nur die Noten, so wie auf Papier. Die App wartet bei jedem Ton auf dich.' : 'Die App wartet bei jedem Ton auf dich. Lass dir Zeit, richtig ist wichtiger als schnell.', cta: 'Los geht’s' });
-  return practise(root, { song, hands, mode: s.mode, speed: s.speed || 1, names: s.names, view: s.view, brief: true, ...(s.from !== undefined ? { from: s.from, to: s.to } : {}) }, ctx);
+  return practise(root, { song, hands, mode: s.mode, speed: s.speed || 1, names: s.names, view: s.view, brief: true, solo: s.solo, ...(s.from !== undefined ? { from: s.from, to: s.to } : {}) }, ctx);
 }
 
 /** Prüfungsstück zum Aussuchen */
 async function choose(root, s, ctx) {
   const id = await new Promise((ok) => { root.innerHTML = `<div class="txt"><h2>${s.title}</h2><p>Such dir aus, was du am besten kannst.</p></div><div class="opts">${s.songs.map((x) => `<button data-i="${x}">${esc(songById(x).title)}<small>${esc(songById(x).by)}</small></button>`).join('')}</div>`; root.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => ok(b.dataset.i))); });
-  root.className = 'step play'; return play(root, { t: 'play', song: id, mode: 'tempo', speed: s.speed || 1, view: 'sheet' }, ctx);
+  root.className = 'step play'; return play(root, { t: 'play', song: id, mode: 'tempo', speed: s.speed || 1, view: 'sheet', solo: s.solo }, ctx);
 }
 const praise = (pct) => (pct >= 95 ? 'Fantastisch' : pct >= 80 ? 'Richtig gut' : pct >= 50 ? 'Das wird' : pct >= 20 ? 'Guter Anfang' : 'Das war noch zu schnell');
 /** Die schwächsten zwei Takte eines Durchgangs */
@@ -289,22 +291,23 @@ export function review(r, fix) {
 /** Spielen, Ergebnis zeigen, schwierige Stellen anbieten. Liefert { score, result } */
 export function practise(root, o, ctx) {
   return new Promise((done) => {
-    let best = 0, full = null, last = {}; const base = o.from === undefined ? {} : { from: o.from, to: o.to };
-    const start = (extra = {}) => { last = extra; root.className = 'step'; new Player(root, { ...o, ...base, ...extra, onExit: ctx.exit, onEnd: (r) => { best = Math.max(best, r.acc); if (!full || r.acc >= full.acc) full = r; show(r, ctx.onResult?.(r)); } }); };
+    // Im Kampf und bei der Einstufung zählt nur, was so gespielt wurde wie verlangt, nicht die ruhige Übungsrunde
+    const gilt = (r) => !o.solo || o.mode !== 'tempo' || (r.mode === 'tempo' && r.speed >= (o.speed || 1) - .01); let best = 0, full = null, last = {}; const base = o.from === undefined ? {} : { from: o.from, to: o.to };
+    const start = (extra = {}) => { last = extra; root.className = 'step'; new Player(root, { ...o, ...base, ...extra, onExit: ctx.exit, onEnd: (r) => { if (gilt(r)) best = Math.max(best, r.acc); if (!full || r.acc >= full.acc) full = r; show(r, ctx.onResult?.(r)); } }); };
     const show = (r, saved) => {
       const pct = Math.round(r.acc * 100), errs = Array.from({ length: r.to - r.from + 1 }, (_, i) => r.errors[r.from + i] || 0), spot = weakest(r), hard = spot && errs.length > 2 && r.acc < .97 && r.acc >= .2, slowly = r.mode === 'tempo' && r.acc < .4;
       // Auf der Liedseite geht es von selbst eine Stufe weiter: erst in Ruhe, dann im Takt, dann schneller
-      const up = !o.flow || r.acc < .9 ? null : r.mode === 'wait' ? ['Jetzt im Takt', { mode: 'tempo', speed: .7 }] : r.speed < .99 ? ['Etwas schneller', { mode: 'tempo', speed: Math.min(1, r.speed + .1) }] : null;
+      const up = !gilt(r) ? ['Jetzt so, dass es zählt', {}] : !o.flow || r.acc < .9 ? null : r.mode === 'wait' ? ['Jetzt im Takt', { mode: 'tempo', speed: .7 }] : r.speed < .99 ? ['Etwas schneller', { mode: 'tempo', speed: Math.min(1, r.speed + .1) }] : null;
       if (hard && r.acc < .88) remember(o.song, r.hands, spot, false); // Kleine Patzer kommen nicht gleich in den Tagesplan
       const off = r.mode === 'tempo' && r.hits > 4 ? (r.offset > .07 ? 'Du bist etwas hinter dem Klick. Hör beim Spielen auf ihn.' : r.offset < -.07 ? 'Du bist dem Klick etwas voraus. Atme und warte auf ihn.' : 'Dein Timing sitzt.') : '';
-      const brief = o.brief && r.acc >= .85, look = r.acc >= .1 && r.notes?.some((e) => !e.clean || Math.abs(e.off || 0) > .1);
+      const brief = o.brief && r.acc >= .85 && gilt(r), look = r.acc >= .1 && r.notes?.some((e) => !e.clean || Math.abs(e.off || 0) > .1);
       if (r.acc >= .999) bump('clean'); if (r.mode === 'tempo' && r.acc >= .8) bump('song');
       if (brief) {
         const f = document.createElement('div'); f.className = 'foot verdict good over'; f.innerHTML = `<p class="why"><strong>${praise(pct)}</strong>${r.mode === 'wait' ? `${pct} % auf Anhieb richtig` : `${r.hits} von ${r.total} Tönen im Takt`}${r.best > 4 ? `, ${r.best} in Folge` : ''}</p><div class="row"><button class="btn ghost" data-a>Noch mal</button><button class="btn" data-n>Weiter</button></div>`;
         root.append(f); fanfare(r.acc >= .95 ? 3 : 2); f.querySelector('[data-n]').onclick = () => done({ score: best, result: full }); f.querySelector('[data-a]').onclick = () => start({ mode: r.mode, speed: r.speed }); return;
       }
       root.className = 'step result';
-      root.innerHTML = `<div class="txt big mid">${toni(r.acc >= .8 ? 'jubel' : r.acc >= .4 ? 'froh' : 'denkt', 'hop')}${saved?.stars !== undefined ? stars(saved.stars, saved.gain) : ''}<h2>${praise(pct)}</h2>${off ? `<p>${off}</p>` : ''}${r.touch ? `<p class="feel">${icon('hands')}<span>${r.touch.t}</span></p>` : ''}${saved?.next ? `<p class="nxt">${saved.next}</p>` : ''}${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ...(r.best > 2 ? [['Beste Serie', r.best, '', 'r']] : []), ...(saved?.points ? [['Punkte', saved.points, '', 'y']] : [])])}
+      root.innerHTML = `<div class="txt big mid">${toni(r.acc >= .8 ? 'jubel' : r.acc >= .4 ? 'froh' : 'denkt', 'hop')}${saved?.stars !== undefined ? (saved.jetzt < saved.stars ? `${stars(saved.jetzt)}<p class="bisher">Bisher am besten: ${saved.stars} ${saved.stars > 1 ? 'Sterne' : 'Stern'}</p>` : stars(saved.stars, saved.gain)) : ''}<h2>${praise(pct)}</h2>${off ? `<p>${off}</p>` : ''}${gilt(r) ? '' : '<p>Das war zum Üben. Gewertet wird das Stück im Takt und im vorgegebenen Tempo.</p>'}${r.touch ? `<p class="feel">${icon('hands')}<span>${r.touch.t}</span></p>` : ''}${saved?.next ? `<p class="nxt">${saved.next}</p>` : ''}${tiles([[r.mode === 'wait' ? 'Auf Anhieb' : 'Im Takt', pct, ' %', 'g'], ...(r.best > 2 ? [['Beste Serie', r.best, '', 'r']] : []), ...(saved?.points ? [['Punkte', saved.points, '', 'y']] : [])])}
         ${errs.length > 1 ? `<div class="bars" role="img" aria-label="Fehler pro Takt: ${errs.map((e, i) => (e ? `Takt ${r.from + i + 1}: ${e}` : '')).filter(Boolean).join(', ') || 'keine'}">${errs.map((e, i) => `<i class="${e ? (e > 1 ? 'bad' : 'half') : 'ok'}"><span>${r.from + i + 1}</span></i>`).join('')}</div>` : ''}<div class="lk">${look ? '<button class="link" data-v>Wo hat es gehakt?</button>' : ''}${spot && r.acc < .97 && canShow(o.song) ? '<button class="link" data-f>Finger ansehen</button>' : ''}</div></div>
         <div class="foot col">${hard && !slowly && r.acc < .85 ? '<button class="btn" data-h>Schwere Stelle reparieren</button>' : slowly ? `<button class="btn" data-s>${r.speed > .55 ? 'Langsamer versuchen' : 'In Ruhe üben'}</button>` : up ? `<button class="btn" data-u>${up[0]}</button>` : ''}<div class="row"><button class="btn ghost" data-a>Noch mal</button><button class="btn ${(hard && r.acc < .85) || slowly || up ? 'ghost' : ''}" data-n>${o.flow ? 'Fertig' : 'Weiter'}</button></div>${hard && r.acc >= .85 ? '<button class="link" data-h>Schwere Stelle üben</button>' : ''}</div>`;
       countUp(root); if (r.acc >= .8) { fanfare(r.acc >= .95 ? 3 : 2); if (r.acc >= .95 || saved?.gain) confetti(root.parentElement, 60); }

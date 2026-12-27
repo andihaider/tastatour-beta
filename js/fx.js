@@ -9,7 +9,7 @@ export const HEROES = [['toni', 'Toni', 'Bleibt cool, auch wenn es schwer wird']
 let hero = 'toni'; export const cast = (h) => (hero = HEROES.some((x) => x[0] === h) ? h : 'toni'), heroName = () => HEROES.find((x) => x[0] === hero)[1];
 /** Miene der App → [Miene, Arme] im Comic */
 const POSE = { froh: ['froh', 'steh'], jubel: ['lach', 'hoch'], denkt: ['frage', 'steh'], oh: ['schreck', 'angst'], hoert: ['sanft', 'steh'], mutig: ['mut', 'faust'] };
-export const toni = (mood = 'froh', cls = '', who = hero) => { const [m, arm] = POSE[mood] || POSE.froh; return `<svg class="toni ${mood} ${cls}" viewBox="-62 -164 134 172" aria-hidden="true">${fig(who, 0, 0, { mood: m, arm })}</svg>`; };
+export const toni = (mood = 'froh', cls = '', who = hero) => { const [m, arm] = POSE[mood] || POSE.froh; return `<svg class="toni ${mood} ${cls}" data-wer="${who}" viewBox="-62 -164 134 172" aria-hidden="true">${fig(who, 0, 0, { mood: m, arm })}</svg>`; };
 
 /** Antwort melden. ok: true, false oder null (nur Fortschritt); part: Anteil des Schritts, der danach geschafft ist */
 export const answer = (el, ok, part = null, still = false) => el.dispatchEvent(new CustomEvent('answer', { bubbles: true, detail: { ok, part, still } }));
@@ -49,4 +49,4 @@ export const tiles = (l) => `<div class="tiles">${l.map(([t, v, suf, c]) => `<di
 export const fanfare = (n = 3) => [[60, 64, 67], [60, 64, 67, 72], [60, 64, 67, 72, 76, 79]][Math.max(0, n - 1)].forEach((m, i, a) => playNote(m, { t: now() + .1 + i * .11, dur: i === a.length - 1 ? 1.1 : .35, vel: .45 }));
 
 /** Serien-Bildschirm: einmal am Tag nach der ersten geschafften Übung */
-export const streakScreen = (n, week) => `<div class="txt big mid"><div class="flame">${icon('flame')}<b data-count="${n}">${n}</b></div><h2>${n === 1 ? 'Serie gestartet' : `${n} Übetage in Serie`}</h2><div class="week">${week.map((d) => `<span class="${d.on ? 'on' : ''} ${d.today ? 'today' : ''}"><i>${d.on ? icon('check') : ''}</i>${d.t}</span>`).join('')}</div><p>${n === 1 ? 'Komm morgen wieder, dann wächst sie.' : 'Ein Pausentag ist erlaubt, zwei löschen sie.'}</p></div><div class="foot"><button class="btn" data-e>Weiter</button></div>`;
+export const streakScreen = (n, week) => `<div class="txt big mid"><div class="flame">${icon('flame')}<b data-count="${n}">${n}</b></div><h2>${n === 1 ? 'Serie gestartet' : `${n} Übetage in Serie`}</h2><div class="week">${week.map((d) => `<span class="${d.on ? 'on' : ''} ${d.today ? 'today' : ''}"><i>${d.on ? icon('check') : ''}</i>${d.t}</span>`).join('')}</div><p>${n === 1 ? 'Komm morgen wieder, dann wächst sie.' : 'Ein Pausentag ist erlaubt. Nach zwei fängt sie neu an.'}</p></div><div class="foot"><button class="btn" data-e>Weiter</button></div>`;

@@ -62,7 +62,7 @@ export function metronome() {
 // ——— Musiklexikon
 const WORDS = `A tempo|Zurück zum Anfangstempo, zum Beispiel nach einem Ritardando.
 Abzug|Zwei gebundene Töne: Der erste ist schwer, beim zweiten hebt sich das Handgelenk.
-Achtelnote|Dauert einen halben Schlag. Zwei Achtel füllen einen Viertelschlag.
+Achtelnote|Dauert einen halben Schlag. Zwei Achtel füllen einen Schlag.
 Adagio|Langsam und ruhig.
 Akkord|Mehrere Töne zusammen, meistens drei oder mehr.
 Akzent|Ein Ton, der stärker angeschlagen wird. In den Noten ein kleiner Keil: >.
@@ -96,6 +96,7 @@ Forte|Laut: f. Sehr laut ist fortissimo: ff.
 Ganze Note|Dauert vier Schläge. Ein leerer Kopf ohne Hals.
 Ganzschluss|Die Musik endet mit V und I. Klingt wie ein Punkt.
 Ganzton|Zwei Halbtöne, zum Beispiel von C nach D.
+Gebrochener Akkord|Eine Wellenlinie vor dem Akkord: Roll die Töne schnell von unten nach oben und halt sie fest.
 Generalpause|Alle schweigen gleichzeitig.
 Grundton|Der Ton, der einem Akkord oder einer Tonleiter den Namen gibt.
 Halbe Note|Dauert zwei Schläge. Ein leerer Kopf mit Hals.
@@ -136,8 +137,9 @@ Quarte|Vier Töne Abstand, zum Beispiel von C nach F.
 Quinte|Fünf Töne Abstand, zum Beispiel von C nach G.
 Quintenzirkel|Ordnet alle Tonarten nach ihren Vorzeichen.
 Ritardando|Allmählich langsamer werden.
+Rubato|Frei im Tempo: ein wenig eilen, ein wenig warten, damit es erzählt klingt.
 Rondo|Ein Thema kommt immer wieder, dazwischen steht jedes Mal etwas Neues.
-Sechzehntelnote|Dauert einen Viertelschlag. Vier davon füllen einen Schlag.
+Sechzehntelnote|Dauert ein Viertel von einem Schlag. Vier davon füllen einen Schlag.
 Sekunde|Zwei Töne Abstand, also direkte Nachbarn wie C und D.
 Septakkord|Dreiklang mit einer zusätzlichen Septime.
 Septime|Sieben Töne Abstand, zum Beispiel von C nach H.
@@ -145,6 +147,7 @@ Sexte|Sechs Töne Abstand, zum Beispiel von C nach A.
 Sforzato|Ein einzelner Ton wird plötzlich stark betont: sf oder sfz.
 Sonatenform|Zwei Themen werden vorgestellt, verarbeitet und kehren zurück.
 Staccato|Kurz und getrennt. In den Noten ein Punkt über oder unter der Note.
+Stummer Fingerwechsel|Den Finger auf einer gedrückten Taste tauschen, ohne sie neu anzuschlagen. So bleibt alles gebunden.
 Subdominante|Der Akkord auf der vierten Stufe.
 Swing|Achtel werden ungleich gespielt: lang, kurz, lang, kurz.
 Synkope|Betonung dort, wo man sie nicht erwartet.
@@ -152,6 +155,7 @@ Takt|Kleine Einheit mit fester Zahl von Schlägen, getrennt durch Taktstriche.
 Taktart|Die zwei Zahlen am Anfang. 3/4 heißt: drei Viertel in jedem Takt.
 Taktstrich|Die senkrechte Linie zwischen zwei Takten.
 Tempo|Wie schnell ein Stück gespielt wird.
+Tenuto|Ein kleiner Strich über oder unter der Note: Halt sie voll aus und gib ihr etwas Gewicht.
 Terz|Drei Töne Abstand, zum Beispiel von C nach E.
 Tonart|Sagt, welcher Ton das Zuhause ist und welche Töne dazugehören.
 Tonika|Der Akkord auf der ersten Stufe, das Zuhause.

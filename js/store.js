@@ -8,7 +8,7 @@ const fresh = () => ({
   settings: { input: 'touch', goal: 10, names: 'auto', unlock: false, strict: false, metronome: true, text: true, lag: 0.06, view: 'help', theme: 'salbei', look: 'gruen', held: '', band: 'auto', sound: 'fluegel', midisound: false, vorlesen: false, groove: false, frei: false, symbols: 'de', small: false, tune: 0 },
   hunt: {}, // Bestwerte der Notenjagd
   lessons: {}, songs: {}, notes: {}, etudes: {}, days: {}, badges: {},
-  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {},
+  passed: 0, skills: {}, xp: 0, xpDays: {}, plan: null, own: [], goal: null, spots: [], quest: null, resume: {}, neu: null, gifts: {}, flame: null, parts: {}, redo: {}, wacht: null,
 });
 const picked = (id) => { try { if (id) sessionStorage.setItem('wer', id); else sessionStorage.removeItem('wer'); } catch { /* privates Fenster */ } }, DAY = /^\d{4}-\d\d-\d\d$/;
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -21,6 +21,7 @@ const merge = (raw) => {
   for (const k of ['lessons', 'songs', 'notes', 'skills']) for (const x in o[k]) if (!plain(o[k][x])) delete o[k][x];
   for (const x in o.parts) if (!plain(o.parts[x]) || !plain(o.parts[x].s) || !plain(o.parts[x].j)) delete o.parts[x]; else for (const y in o.parts[x].s) if (!Number.isFinite(o.parts[x].s[y]?.n)) delete o.parts[x].s[y];
   for (const k of ['days', 'xpDays', 'hunt']) for (const x in o[k]) if (!Number.isFinite(o[k][x]) || (k !== 'hunt' && !DAY.test(x))) delete o[k][x];
+  if (o.wacht && !(plain(o.wacht) && plain(o.wacht.last) && Number.isInteger(o.wacht.si) && o.wacht.si >= 0 && Number.isFinite(o.wacht.n))) o.wacht = null;
   if (o.saved && !DAY.test(o.saved)) delete o.saved;
   if (o.film) { if (!plain(o.film) || !plain(o.film.L)) delete o.film; else for (const x in o.film.L) if (!plain(o.film.L[x])) delete o.film.L[x]; else for (const y in o.film.L[x]) if (!Array.isArray(o.film.L[x][y]) || !o.film.L[x][y].every((n) => plain(n) && [n.s, n.d, n.m].every(Number.isFinite))) delete o.film.L[x][y]; }
   return o;
@@ -140,7 +141,7 @@ export const BADGES = [
   { id: 'star3', pic: 'gem', title: 'Glanzstück', text: 'Ein Lied mit drei Sternen', test: (d) => Object.values(d.songs).some((s) => s.stars >= 3) },
   { id: 'rep5', pic: 'note', title: 'Repertoire', text: '5 Lieder mit zwei Sternen', test: (d) => Object.values(d.songs).filter((s) => s.stars >= 2).length >= 5 },
   { id: 'both', pic: 'hands', title: 'Zwei Hände', text: 'Ode mit Bass gemeistert', test: (d) => !!d.lessons.ode },
-  { id: 'speed', pic: 'bolt', title: 'Flinke Finger', text: 'Fünf-Finger-Lauf mit 100', test: (d) => (d.etudes['e-lauf'] || 0) >= 100 },
+  { id: 'speed', pic: 'bolt', title: 'Flinke Finger', text: 'Fünf-Finger-Lauf mit 100 Schlägen pro Minute', test: (d) => (d.etudes['e-lauf'] || 0) >= 100 },
   { id: 'elise', pic: 'rose', title: 'Für Elise', text: 'Das Thema mit beiden Händen', test: (d) => !!d.lessons.elise },
   { id: 'grund', pic: 'crown', title: 'Grundkurs', text: 'Prüfung Stufe 8 bestanden', test: (d) => d.passed >= 8 },
   { id: 'zirkel', pic: 'globe', title: 'Weltreise', text: 'Prüfung Stufe 9: alle Tonarten', test: (d) => d.passed >= 9 },
@@ -154,6 +155,8 @@ export const BADGES = [
   { id: 'takes', pic: 'mic', title: 'Bühnenreif', text: 'Drei Aufnahmen im Konzert', test: (d) => (d.takes || 0) >= 3 },
   { id: 'gig', pic: 'star', title: 'Vorhang auf', text: 'Ein Konzert mit drei Stücken', test: (d) => (d.gigs || 0) >= 1 },
   { id: 'jagd', pic: 'eye', title: 'Notenfänger', text: '30 Noten in einer Notenjagd', test: (d) => Object.values(d.hunt).some((n) => n >= 30) },
+  { id: 'wache', pic: 'map', title: 'Wachposten', text: '5 Überfälle abgewehrt', test: (d) => (d.wacht?.n || 0) >= 5 },
+  { id: 'wache25', pic: 'map', title: 'Hüter der Tasten', text: '25 Überfälle abgewehrt', test: (d) => (d.wacht?.n || 0) >= 25 },
   { id: 'monat', pic: 'flame', title: 'Eiserner Wille', text: '30 Übetage in Serie', test: () => streak() >= 30 },
 ];
 /** Neu verdiente Abzeichen */

@@ -231,7 +231,7 @@ export class Player {
   draw() {
     this.el.bar.style.width = `${Math.max(0, Math.min(1, (this.pos - this.t0) / (this.t1 - this.t0))) * 100}%`;
     if (this.paper) return this.drawPaper();
-    const s = fit(this.el.score), sp = this.hands === 'b' ? Math.min(10, s.h / 24) : Math.min(12.5, s.h / 13.5);
+    const s = fit(this.el.score, true), sp = this.hands === 'b' ? Math.min(10, s.h / 24) : Math.min(12.5, s.h / 13.5);
     this.fine ??= Math.min(...this.notes.map((n) => n.dur)) < .3 ? 1.5 : 1; const px = Math.max(Math.max(46, Math.min(76, sp * 5.6)) * this.fine, this.text ? textRoom(this.text, Math.max(13, sp * 1.45)) : 0), x0 = headWidth(sp, this.song.key) + 38;
     s.ctx.fillStyle = veil(.42); s.ctx.beginPath(); s.ctx.roundRect(x0 - 15, 4, 30, s.h - 8, 15); s.ctx.fill();
     const col = (n) => ({ ok: COL.ok, miss: COL.miss }[this.state.get(n.head || n)]);
@@ -264,7 +264,7 @@ export class Player {
   }
   /** Notenblatt: mehrere Zeilen untereinander, weiterblättern Zeile für Zeile */
   drawPaper() {
-    const { ctx, w, h } = fit(this.el.score), bars = this.c.voices[0].bars, key = this.song.key || 0;
+    const { ctx, w, h } = fit(this.el.score, true), bars = this.c.voices[0].bars, key = this.song.key || 0;
     const hands = this.view === 'lead' ? (this.song.chart ? 'l' : 'r') : this.hands, two = hands === 'b';
     if (this.view === 'blind') {
       const b = bars.findIndex((x) => this.pos < x.start + x.len - .05), i = b < 0 ? this.to : b, e = this.events[this.i];

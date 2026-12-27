@@ -2,7 +2,7 @@
 // Jeder Takt braucht so viele Einträge wie Töne in der Melodie: „-“ am Ende heißt, das Wort geht weiter, „_“ heißt, die Silbe klingt weiter, „~“ ist ein Leerzeichen
 const bells = 'Jin- gle bells, | jin- gle bells, | jin- gle all the | way. | Oh, what fun it |', ode = 'Freu- de, schö- ner | Göt- ter- fun- ken, | Toch- ter aus E- | ly- si- um, | wir be- tre- ten | feu- er- trun- ken, | Himm- li- sche, dein | Hei- lig- tum.', saints = 'Oh, when the | saints | go mar- ching | in, | oh, when the | saints go | mar- ching | in, | oh Lord, I | want to | be in that | num- ber, | when the | saints go | mar- ching | in.', bridge = 'Lon- don Bridge is | fal- ling down, | fal- ling down, | fal- ling down. | Lon- don Bridge is | fal- ling down, | my fair | la- dy.', baum = 'Tan- nen- baum, o | Tan- nen- baum, wie | treu sind dei- ne |';
 export const TEXTE = {
-  schnecke: 'E- mil | kriecht | durch das | Gras, | lang- sam | macht ihm | gro- ßen | Spaß.',
+  schnecke: 'E- mil | kriecht | durch das | Gras, | krie- chen | macht ihm | gro- ßen | Spaß.',
   frosch: 'Quak, quak, ruft der | di- cke | Frosch auf sei- nem | Stein, | und die an- dern | Frö- sche | stim- men al- le | ein.',
   schlitten: 'Hui, wir sau- sen | fröh- lich | durch den wei- ßen | Schnee, | mit dem ro- ten | Schlit- ten | bis zum klei- nen | See.',
   pinguin: 'Links und rechts, | hin und her, | wat- scheln fällt | gar nicht schwer. | Auf dem Bauch | rutscht er dann, | bis er nicht mehr | kann.',

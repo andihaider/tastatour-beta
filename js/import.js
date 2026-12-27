@@ -5,7 +5,7 @@ const kids = (el, n) => [...el.children].filter((c) => c.tagName === n), one = (
 
 async function unzip(buf) {
   const v = new DataView(buf), u8 = new Uint8Array(buf); let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw fail('Die Datei ist beschädigt.');
+  if (e < 0) throw fail('Die Datei ist beschädigt. Lade sie noch einmal herunter.');
   const files = {}; let p = v.getUint32(e + 16, true);
   for (let i = v.getUint16(e + 10, true); i > 0; i--) {
     const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)), at = v.getUint32(p + 42, true);
@@ -17,10 +17,11 @@ async function unzip(buf) {
   return read(main);
 }
 export async function importScore(file) {
-  if (file.size > 12e6) throw fail('Die Datei ist zu groß.');
+  if (file.size > 12e6) throw fail('Die Datei ist zu groß. Nimm eine, in der nur dieses Stück steckt.');
   const buf = await file.arrayBuffer(); if (buf.byteLength < 4) throw fail('Die Datei ist leer.');
   const h = new Uint8Array(buf, 0, 4); if (['MThd', 'RIFF'].includes(String.fromCharCode(...h))) return parseMidi(buf, file.name);
-  if (String.fromCharCode(...h) === '%PDF') throw fail('Ein PDF ist nur ein Bild der Noten. Ich brauche MusicXML oder MIDI.');
+  if (/\.(midi?|kar)$/i.test(file.name)) throw fail('Diese MIDI-Datei ist beschädigt. Lade sie noch einmal herunter oder nimm eine andere.');
+  if (String.fromCharCode(...h) === '%PDF') throw fail('Ein PDF kann ich nicht lesen. Nimm MusicXML oder MIDI, oder gib die Noten mit „Noten abtippen“ ein.');
   const xml = h[0] === 80 && h[1] === 75 ? await unzip(buf) : new TextDecoder(h[0] === 0xfe ? 'utf-16be' : h[0] === 0xff ? 'utf-16le' : 'utf-8').decode(buf);
   return parseScore(new DOMParser().parseFromString(xml, 'application/xml'), file.name);
 }
@@ -40,7 +41,7 @@ function unroll(ms) {
   return out;
 }
 export function parseScore(doc, name = 'Stück') {
-  const root = doc.documentElement; if (root.tagName !== 'score-partwise') throw fail('Das ist keine MusicXML-Datei, die ich lesen kann.');
+  const root = doc.documentElement; if (root.tagName !== 'score-partwise') throw fail('Diese MusicXML-Datei kann ich nicht lesen. Speichere sie in MuseScore noch einmal als MusicXML.');
   let parts = kids(root, 'part'); if (!parts.length) throw fail('In der Datei sind keine Noten.');
   // Klavier: eine Stimme mit zwei Systemen, sonst die ersten beiden Stimmen
   const two = parts.find((p) => p.querySelector('staves')?.textContent.trim() === '2'); parts = two ? [two] : parts.slice(0, 2);

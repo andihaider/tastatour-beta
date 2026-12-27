@@ -1,5 +1,5 @@
 // Die Weltkarte: 16 Welten auf vier Inseln. Gestohlene Tasten fallen wie Kometen hinein, danach steht das Bild still
-import { F, raster, klein, mo, fig, fill } from './comic.js';
+import { F, raster, klein, mo, fig, fill, metro } from './comic.js';
 const NOTE = (x, y, c = F.ink) => `<path d="M${x} ${y}v-13l8-2v12" fill="none" stroke="${c}" stroke-width="2.200"/><ellipse cx="${x - 2.5}" cy="${y}" rx="3.500" ry="2.600" fill="${c}" stroke="none"/><ellipse cx="${x + 5.5}" cy="${y - 3}" rx="3.500" ry="2.600" fill="${c}" stroke="none"/>`;
 const zinne = (x, y, w) => { let d = `M${x} ${y}v-7`; for (let i = 0, k = w / 5; i < 5; i++) d += i % 2 ? `v5h${k}v-5` : `h${k}`; return `${d}v7z`; };
 const zahnrad = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke-width="7" stroke-dasharray="${r * .42} ${r * .366}"/><circle cx="${x}" cy="${y}" r="${r - 1}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * .32}" fill="${F.ink}"/>`;
@@ -26,11 +26,26 @@ const X = [58, 139, 221, 302], platz = (i) => { const r = Math.floor(i / 4), k =
 const insel = (y, c) => `<path d="M22 ${y - 24}Q14 ${y - 62} 62 ${y - 64}Q120 ${y - 78} 178 ${y - 64}T300 ${y - 66}Q350 ${y - 60} 341 ${y - 16}Q346 ${y + 34} 296 ${y + 33}Q240 ${y + 42} 180 ${y + 34}T62 ${y + 34}Q18 ${y + 32} 22 ${y - 24}z" fill="${c}" stroke="${F.ink}" stroke-width="3.500"/>`;
 /** Beginn und Abstand der Einschläge in Sekunden, die Musik läuft im selben Raster */
 export const TAKT = [.25, .15];
-export const karte = () => {
-  const P = Array.from({ length: 16 }, (_, i) => platz(i)), weg = P.map(([x, y], i) => { if (!i) return `M${x} ${y - 4}`; const [a, b] = P[i - 1]; return i % 4 ? `L${x} ${y - 4}` : `C${a + (a > 180 ? 52 : -52)} ${b - 34} ${x + (x > 180 ? 52 : -52)} ${y + 40} ${x} ${y - 4}`; }).join('');
+const P = Array.from({ length: 16 }, (_, i) => platz(i));
+const bogen = (i) => { const [x, y] = P[i], [a, b] = P[i - 1]; return i % 4 ? `L${x} ${y - 4}` : `C${a + (a > 180 ? 52 : -52)} ${b - 34} ${x + (x > 180 ? 52 : -52)} ${y + 40} ${x} ${y - 4}`; };
+/** Weg von Welt i zur nächsten, für die Reise nach einem Sieg */
+export const strecke = (i) => `M${P[i][0]} ${P[i][1] - 4}${bogen(i + 1)}`;
+export const ort = (i) => P[i];
+/** Toni und Melli unterwegs, Nullpunkt zwischen den Füßen */
+export const paar = () => fig('melli', 10, 0, { s: .2, mood: 'lach', arm: 'steh', c: 'still' }) + fig('toni', -9, 1, { s: .2, mood: 'froh', arm: 'zeig', c: 'still' });
+/** Ohne stand: das Bild aus dem ersten Heft, die Tasten fallen hinein. Mit stand (Nummer der aktuellen Welt, 16 = alles geschafft): die Karte zum Antippen */
+export const karte = (stand = null, alarm = -1) => {
+  const lebt = stand !== null, weg = P.map(([x, y], i) => (i ? bogen(i) : `M${x} ${y - 4}`)).join('');
   const land = [F.green, F.sand, '#9fc3cf', '#a993c0'].map((c, r) => insel(542 - r * 127, c)).join('');
   const wellen = Array.from({ length: 16 }, (_, i) => `M${20 + ((i * 83) % 300)} ${108 + i * 32}q5-5 10 0t10 0`).join('');
+  const welt = ([t, bild], i) => {
+    const [x, y] = P[i], at = TAKT[0] + i * TAKT[1], frei = lebt && i < stand, hier = lebt && i === stand, zu = lebt && i > stand, wer = i < 15 ? '' : frei ? fig('basso', 0, -58, { s: .25, mood: 'lach', arm: 'hoch', c: 'still' }) : fig('fies', 0, -58, { s: .27, mood: 'lach', arm: 'greif', c: 'still' });
+    const haus = `<ellipse cy="1" rx="33" ry="6" fill="${F.ink}" opacity=".35"/><g stroke="${F.ink}" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round">${bild}</g>${wer}${i === alarm ? `<g class="dieb" transform="translate(-3 -2)">${stand > 15 ? `<g transform="scale(.3)">${metro(0, 0, 1, { mad: true, arm: -30 })}</g>` : fig('fies', 0, 0, { s: .32, mood: 'lach', arm: 'greif', c: 'still' })}</g>` : ''}<g transform="translate(-29 -47)"><circle r="${lebt ? 9.5 : 8.5}" fill="${frei ? '#3f7a4e' : hier ? F.red : F.ink}" ${lebt ? `stroke="${F.white}" stroke-width="2"` : ''}/>${frei ? `<path d="M-4 0l3 3.500 5.500-7" fill="none" stroke="${F.white}" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>` : `<text y="4" text-anchor="middle" font-size="11" font-weight="900" fill="${F.white}">${i + 1}</text>`}</g>`;
+    const name = `<text text-anchor="middle" font-size="9.800" font-weight="900" fill="${F.ink}" stroke="${F.white}" stroke-width="3" paint-order="stroke" stroke-linejoin="round"><tspan x="0" y="15">${t[0]}</tspan><tspan x="0" y="26">${t[1]}</tspan></text>`, taste = (m) => klein(x + 26, y - 1, i, { s: .4, m, r: i % 2 ? 9 : -7 });
+    if (!lebt) return `<g transform="translate(${x} ${y})">${mo('pop', at + .32, haus)}${name}</g>${mo('komet', at, taste('schlaf'), { x: `${180 - x}px`, y: `${-y - 40}px` })}`;
+    return `<g class="ort ${zu ? 'zu' : ''}" data-w="${i}" role="button" tabindex="0" aria-label="Welt ${i + 1}: ${t.join(' ').replace('- ', '')}${i === alarm ? ', Überfall' : frei ? ', befreit' : hier ? ', hier bist du' : ', noch gesperrt'}"><g transform="translate(${x} ${y})"><rect class="feld" x="-40" y="-66" width="80" height="98" rx="14"/><g class="haus">${haus}</g>${name}</g>${taste(frei ? 'froh' : 'schlaf')}</g>`;
+  };
   return fill(10, 10, 340, 600, F.teal) + raster(10, 10, 340, 600, F.blue, { dir: 270, max: 5.5, step: 8, o: .6 }) + `<path d="${wellen}" fill="none" stroke="${F.white}" stroke-width="2.200" opacity=".7"/>` + land + raster(20, 90, 320, 490, F.ink, { dir: 90, max: 2.6, min: 1, step: 8, o: .12 })
     + `<path d="${weg}" fill="none" stroke="${F.ink}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="${weg}" fill="none" stroke="${F.white}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8"/>`
-    + WELT.map(([t, bild], i) => { const [x, y] = P[i], at = TAKT[0] + i * TAKT[1], gross = i === 15; return `<g transform="translate(${x} ${y})">${mo('pop', at + .32, `<ellipse cy="1" rx="33" ry="6" fill="${F.ink}" opacity=".35"/><g stroke="${F.ink}" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round">${bild}</g>${gross ? fig('fies', 0, -58, { s: .27, mood: 'lach', arm: 'greif', c: 'still' }) : ''}<g transform="translate(-29 -47)"><circle r="8.500" fill="${F.ink}"/><text y="4" text-anchor="middle" font-size="11" font-weight="900" fill="${F.white}">${i + 1}</text></g>`)}<text text-anchor="middle" font-size="9.800" font-weight="900" fill="${F.ink}" stroke="${F.white}" stroke-width="3" paint-order="stroke" stroke-linejoin="round"><tspan x="0" y="15">${t[0]}</tspan><tspan x="0" y="26">${t[1]}</tspan></text></g>${mo('komet', at, klein(x + 26, y - 1, i, { s: .4, m: 'schlaf', r: i % 2 ? 9 : -7 }), { x: `${180 - x}px`, y: `${-y - 40}px` })}`; }).join('');
+    + (lebt && stand ? `<path d="${P.slice(0, Math.min(16, stand + 1)).map(([x, y], i) => (i ? bogen(i) : `M${x} ${y - 4}`)).join('')}" class="ging" fill="none" stroke="${F.orange}" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>` : '') + WELT.map(welt).join('');
 };

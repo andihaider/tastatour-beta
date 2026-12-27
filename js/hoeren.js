@@ -15,7 +15,7 @@ import { icon, esc, onLeave, wake, sheet, toast } from './ui.js';
 const fail = (t) => Object.assign(new Error(t), { user: t }), MAX = 12 * 60, MOBIL = () => /iPhone|iPad|Android|Mobile/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const isAudio = (f) => !/\.(mid|midi|kar|json|xml|musicxml|mxl|pdf)$/i.test(f.name) && ((/^(audio|video)\//.test(f.type) && !/midi/.test(f.type)) || /\.(mp3|m4a|m4b|aac|wav|aiff?|aifc|ogg|oga|opus|flac|caf|webm|mp4|mov|3gp|wma)$/i.test(f.name));
 export async function decode(file) {
-  if (file.size > 3e8) throw fail('Die Datei ist zu groß.'); let b; const buf = await file.arrayBuffer();
+  if (file.size > 3e8) throw fail('Die Datei ist zu groß. Speichere die Aufnahme als MP3 oder schneid sie kürzer.'); let b; const buf = await file.arrayBuffer();
   try { b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(buf); } catch { throw fail('Dieses Tonformat kann dein Gerät nicht lesen. Nimm am besten MP3, M4A oder WAV.'); }
   if (b.duration < 2) throw fail('Die Aufnahme ist zu kurz.'); if (b.duration > MAX) throw fail(`Die Aufnahme ist länger als ${MAX / 60} Minuten. Schneid sie zuerst kürzer.`); return b;
 }
@@ -31,7 +31,7 @@ async function fetchAll(list, tell, dead) {
   const c = await shop(), out = {}, todo = []; let got = 0, all = 0;
   for (const [k, p] of Object.entries(list)) { const r = await c?.match(url(p)), b = r && await r.arrayBuffer(); if (b?.byteLength === SIZE[p]) out[k] = b; else { todo.push([k, p]); all += SIZE[p]; } }
   for (const [k, p] of todo) {
-    let r; try { r = await fetch(url(p)); } catch { throw fail('Ich komme gerade nicht ins Internet. Beim ersten Mal brauche ich eine Verbindung.'); } if (!r.ok) throw fail('Das Hörmodell ist gerade nicht erreichbar. Versuch es später noch einmal.');
+    let r; try { r = await fetch(url(p)); } catch { throw fail('Ich komme gerade nicht ins Internet. Beim ersten Mal brauche ich eine Verbindung.'); } if (!r.ok) throw fail('Das Laden klappt gerade nicht. Versuch es später noch einmal.');
     const buf = new Uint8Array(SIZE[p]); let at = 0; const rd = r.body.getReader();
     try { for (;;) { const { done, value } = await rd.read(); if (done) break; if (dead()) { rd.cancel(); throw fail(''); } if (at + value.length > buf.length) throw 0; buf.set(value, at); at += value.length; got += value.length; tell(got / all, all); } } catch (e) { if (e?.user !== undefined) throw e; at = -1; }
     if (at !== buf.length) throw fail('Das Laden wurde unterbrochen. Versuch es noch einmal.');

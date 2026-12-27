@@ -44,7 +44,10 @@ export class Keys {
   geo(m) { return this.map.get(m)?.geo; }
   bind() {
     const live = new Map();
-    const at = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.k'); return k && this.el.contains(k) ? +k.dataset.m : null; };
+    const at = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.k'); if (!k || !this.el.contains(k)) return null;
+      // Sehr schmale Tasten auf kleinen Handys: Wer knapp neben die gesuchte Taste tippt, hat sie getroffen
+      const m = +k.dataset.m, r = k.getBoundingClientRect(); if (r.width < 27) { const near = input.expecting().find((x) => { const q = this.map.get(x)?.getBoundingClientRect(); return x !== m && q && e.clientX > q.left - 9 && e.clientX < q.right + 9; }); if (near && !input.expecting().includes(m)) return near; }
+      return m; };
     const down = (e) => { const m = at(e); if (m == null) return; const h = input.touch(m); this.map.get(m).classList.add('down'); live.set(e.pointerId, { m, h }); };
     const up = (e) => { const l = live.get(e.pointerId); if (!l) return; l.h.stop(); input.lift(l.m); this.map.get(l.m)?.classList.remove('down'); live.delete(e.pointerId); };
     this.el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.el.setPointerCapture?.(e.pointerId); down(e); });

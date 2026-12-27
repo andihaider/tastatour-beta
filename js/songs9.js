@@ -2,7 +2,7 @@
 const quer = (l) => l.map((x) => { const [a, q, o] = x.split(' '); return `${a}'5 ${q}'2 ${o}'1 ${q}'2`; }).join(' | '); // Grundton, Quinte, Oktave, Quinte
 const eil = (x) => { const [a, q, o] = x.split(' '), h = `${a}:.5'5 ${q}:.5'2 ${o}:.5'1 ${q}:.5'2`; return `${h} ${h}`; };
 export const SONGS9 = [
-  { id: 'funkspruch', title: 'Funkspruch', by: 'Tastatour', level: 4, bpm: 84, posL: 'a2', note: 'Nur für die linke Hand. Das e kehrt immer wieder, der erste Ton wandert.', dyn: 'p | - | - | - | mp | - | < | mf | p | - | - | - | mp | - | > | p', band: 'Am | Am | Em | Em | C | G | F | E | Am | Am | Em | Em | F | E | Am | Am',
+  { id: 'funkspruch', title: 'Funkspruch', by: 'Tastatour', level: 4, bpm: 84, posL: 'a2', note: 'Nur für die linke Hand. Das E kehrt immer wieder, der erste Ton wandert.', dyn: 'p | - | - | - | mp | - | < | mf | p | - | - | - | mp | - | > | p', band: 'Am | Am | Em | Em | C | G | F | E | Am | Am | Em | Em | F | E | Am | Am',
     l: 'a2 e3 c3 e3 | a2 e3 c3 e3 | b2 e3 d3 e3 | b2 e3 d3 e3 | c3 e3 d3 e3 | b2 e3 d3 e3 | a2 e3 c3 e3 | b2:2 e3:2 | a2 e3 c3 e3 | a2 e3 c3 e3 | b2 e3 d3 e3 | b2 e3 d3 e3 | c3 e3 d3 e3 | b2 e3 d3 e3 | a2 e3 c3 e3 | a2:4' },
   { id: 'leuchtturm', title: 'Leuchtturm', by: 'Tastatour', level: 6, bpm: 88, meter: [3, 4], note: 'Links nur zwei Töne, ganz weit und offen. Lass sie den ganzen Takt liegen.', dyn: 'p | - | - | - | mp | - | - | - | mf | - | - | < | f | - | > | p',
     r: "e4:2'1 a4'3 | b4:3'4 | c5:2'5 b4'4 | a4:3'3 | g4:2'2 c5'5 | b4:3'4 | a4:2'3 g4'2 | e4:3'1 | e4:2'1 a4'2 | b4:2'3 c5'4 | d5:2'5 c5'4 | b4:3'3 | c5:2'5 a4'3 | b4:2'4 g#4'2 | a4:3'3~ | a4:3'3",

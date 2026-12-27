@@ -9,7 +9,7 @@ const SETS = [null, 1, 2, 3, 4, 5].map((k) => k && combos(k));
 function shape(ms, fs) {
   let c = 0;
   ms.forEach((m, i) => { if (black(m) && fs[i] === 1) c += ms.length > 1 ? 1 : 2.6; if (black(m) && fs[i] === 5) c += .8; if (fs[i] === 4) c += .15; });
-  for (let i = 1; i < ms.length; i++) { const k = `${fs[i - 1]}${fs[i]}`, d = ms[i] - ms[i - 1]; c += Math.abs(d - EASY[k]) * .45 + Math.max(0, d - SPAN[k]) * 6; }
+  for (let i = 1; i < ms.length; i++) { const k = `${fs[i - 1]}${fs[i]}`, d = ms[i] - ms[i - 1]; c += Math.abs(d - EASY[k]) * .45 + Math.max(0, d - SPAN[k]) * 6; if (k === '45' && d > 3) c += 1.6; }
   if (ms.length > 1) { const d = ms.at(-1) - ms[0], k = `${fs[0]}${fs.at(-1)}`; c += Math.abs(d - EASY[k]) * .25 + Math.max(0, d - SPAN[k]) * 4; }
   if (ms.length === 3 && ms[2] - ms[0] >= 6 && fs[0] === 1 && fs[2] === 5) c -= .8;
   return c;

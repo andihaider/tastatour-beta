@@ -5,8 +5,8 @@ const fail = (user) => Object.assign(new Error(user), { user });
 /** Rohdaten: Töne in Schlägen, dazu Tempo, Taktart, Tonart */
 export function readMidi(buf) {
   const v = new DataView(buf), id = (p) => String.fromCharCode(...new Uint8Array(buf, p, 4)); let p = 0;
-  if (buf.byteLength < 14) throw fail('Die Datei ist beschädigt.');
-  if (id(0) === 'RIFF') { p = 20; if (buf.byteLength < 34) throw fail('Die Datei ist beschädigt.'); }
+  if (buf.byteLength < 14) throw fail('Die Datei ist beschädigt. Lade sie noch einmal herunter.');
+  if (id(0) === 'RIFF') { p = 20; if (buf.byteLength < 34) throw fail('Die Datei ist beschädigt. Lade sie noch einmal herunter.'); }
   if (id(p) !== 'MThd') throw fail('Das ist keine MIDI-Datei.');
   const div = v.getUint16(p + 12), count = v.getUint16(p + 10); if (div & 0x8000 || !div) throw fail('Diese MIDI-Datei hat keinen Takt, darum kann ich keine Noten daraus machen.');
   p += 8 + v.getUint32(p + 4); const parts = new Map(), tempo = [], meters = [], keys = []; let last = 0;
@@ -98,6 +98,7 @@ export function write(raw, name = 'Stück', more = {}) {
   // Takte: Taktwechsel gelten ab ihrem Zeitpunkt
   const M = raw.meters.length ? [...raw.meters] : [[0, 4, 4]]; if (M[0][0] > 0) M.unshift([0, 4, 4]);
   const end = Math.max(...list.map((n) => n.t + .1)); let bars = [], s = 0, i = 0; const meter = [M[0][1], M[0][2]];
+  if (!(end < 20000) || M.some(([, a, b]) => !((a * 4) / b >= .1))) throw fail('Die Datei ist beschädigt. Lade sie noch einmal herunter.');
   while (s < end) { while (i < M.length - 1 && M[i + 1][0] <= s + .01) i++; const L = (M[i][1] * 4) / M[i][2]; bars.push([r4(s), L]); s += L; }
   const first = list.reduce((a, n) => Math.min(a, n.t), 1e9), skip = bars.filter(([a, L]) => a + L <= first + .01).length; if (skip) { const d = bars[skip][0]; bars = bars.slice(skip).map(([a, L]) => [r4(a - d), L]); list.forEach((n) => { n.t = r4(n.t - d); n.end -= d; }); }
   // Notenlängen: bis zum nächsten Ton derselben Hand, wenn der Ton ungefähr so lange klingt

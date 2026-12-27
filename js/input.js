@@ -62,7 +62,7 @@ export const input = {
       if ((s & 0xf0) === 0x90 && v > 0) { own(n, v / 127); press(n, 'midi', true, v / 127); }
       else if ((s & 0xf0) === 0x80 || (s & 0xf0) === 0x90) { rest(n); press(n, 'midi', false); }
     }));
-    midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected' && (used.has(e.port.id) || !midiAccess.inputs.size)) this.onGone?.(); }; bind();
+    midiAccess.onstatechange = (e) => { bind(); if (e?.port?.type === 'input' && e.port.state === 'disconnected' && (used.has(e.port.id) || !midiAccess.inputs.size)) { pedal(false); this.onGone?.(); } }; bind();
     return midiAccess.inputs.size;
   },
   /** Gewählte Eingabe starten; bei Problemen bleibt die Bildschirmtastatur */
@@ -137,5 +137,5 @@ function learn(off) {
   store.d.settings.tune = c; store.save(); listener.tune(c);
 }
 /** Mikrofon nach Sperre, Anruf oder App-Wechsel wieder einschalten. false: braucht einen Fingertipp */
-input.wakeUp = async () => { audio(); if (!lost) return true; try { await input.startMic(); lost = false; return true; } catch { return false; } };
+input.wakeUp = async () => { audio(); if (!lost || input.mode !== 'mic') { lost = false; return true; } try { await input.startMic(); lost = false; return true; } catch { return false; } };
 document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { input.stopMic(); lost = true; } });
