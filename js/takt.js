@@ -53,8 +53,12 @@ export function meterOf(bs, notes, net) {
   const f = toBeat(bs), gs = groups(notes), W = bs.map((t) => { if (!net) return 0; const c = Math.round(t * 50); let m = -9; for (let k = -2; k <= 2; k++) m = Math.max(m, net.down[c + k] ?? -9); return clamp(m, -4, 4); }), A = bs.map(() => 0);
   // Betonung aus den Tönen: tiefer Bass, viele Töne, lange Töne
   for (const g of gs) { const b = f(g.t), k = Math.round(b); if (Math.abs(b - k) < .12 && k >= 0 && k < A.length) A[k] += .25 * g.ns.length + (Math.min(...g.ns.map((n) => n.m)) < 50 ? .6 : 0) + .3 * Math.min(2, Math.max(...g.ns.map((n) => f(n.off) - b))); }
-  let best = null; const mean = (l) => l.reduce((a, x) => a + x, 0) / (l.length || 1);
-  for (const n of [4, 3, 2]) for (let at = 0; at < n; at++) { const on = [], off = []; bs.forEach((_, k) => ((k - at) % n === 0 ? on : off).push(W[k] + A[k] * .8)); const c = mean(on) - mean(off) + (n === 2 ? -.5 : 0) + (n === 4 ? .15 : 0); if (!best || c > best.c) best = { c, n, at }; }
+  const mean = (l) => l.reduce((a, x) => a + x, 0) / (l.length || 1);
+  // Wiederholung: Im Dreiertakt kehren Betonung und Rhythmus alle drei Schläge wieder. Neben dem Netz zählt das nur halb
+  const N = bs.length, pat = bs.map(() => [0, 0, 0, 0]), m0 = mean(A), dev = A.map((a) => a - m0), pow = mean(dev.map((v) => v * v)) || 1; for (const g of gs) { const b = f(g.t), k = Math.floor(b + .06); if (k >= 0 && k < N) pat[k][Math.min(3, Math.max(0, Math.round((b - k) * 4)))] = 1 + .3 * Math.min(3, g.ns.length); }
+  const again = (l) => { let s = 0, d = 0, c = 0; for (let k = 0; k + l < N; k++) { s += dev[k] * dev[k + l]; let lo = 0, hi = 0; for (let j = 0; j < 4; j++) { lo += Math.min(pat[k][j], pat[k + l][j]); hi += Math.max(pat[k][j], pat[k + l][j]); } if (hi) { d += lo / hi; c++; } } return N - l < 4 ? 0 : (1.2 * s) / (N - l) / pow + (2.5 * d) / (c || 1); }, rep = (n) => (N < 12 ? 0 : (again(n) + .4 * again(2 * n)) * (net ? .5 : 1));
+  let best = null;
+  for (const n of [4, 3, 2]) for (let at = 0, re = rep(n); at < n; at++) { const on = [], off = []; bs.forEach((_, k) => ((k - at) % n === 0 ? on : off).push(W[k] + A[k] * .8)); const c = mean(on) - mean(off) + re + (n === 2 ? -.7 : 0) + (n === 4 ? .3 : 0); if (!best || c > best.c) best = { c, n, at }; }
   let two = 0, three = 0; const by = new Map(); for (const g of gs) { const b = f(g.t), k = Math.floor(b + .06); (by.get(k) || by.set(k, []).get(k)).push(b - k); }
   for (const l of by.values()) { const e = (g) => l.reduce((a, x) => a + Math.abs(x - Math.round(x * g) / g), 0) / l.length; if (l.every((x) => x < .1)) continue; const a = Math.min(e(2) + .01, e(4) + .025), b = e(3) + .012; if (b < a) three++; else two++; }
   return { ...best, triple: three > two * 2 && three > 4 };
