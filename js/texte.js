@@ -1,7 +1,14 @@
-// Liedtexte zum Mitsingen, Silbe für Silbe. Nur gemeinfreie Texte.
+// Liedtexte zum Mitsingen, Silbe für Silbe. Nur gemeinfreie oder eigene Texte.
 // Jeder Takt braucht so viele Einträge wie Töne in der Melodie: „-“ am Ende heißt, das Wort geht weiter, „_“ heißt, die Silbe klingt weiter, „~“ ist ein Leerzeichen
 const bells = 'Jin- gle bells, | jin- gle bells, | jin- gle all the | way. | Oh, what fun it |', ode = 'Freu- de, schö- ner | Göt- ter- fun- ken, | Toch- ter aus E- | ly- si- um, | wir be- tre- ten | feu- er- trun- ken, | Himm- li- sche, dein | Hei- lig- tum.', saints = 'Oh, when the | saints | go mar- ching | in, | oh, when the | saints go | mar- ching | in, | oh Lord, I | want to | be in that | num- ber, | when the | saints go | mar- ching | in.', bridge = 'Lon- don Bridge is | fal- ling down, | fal- ling down, | fal- ling down. | Lon- don Bridge is | fal- ling down, | my fair | la- dy.', baum = 'Tan- nen- baum, o | Tan- nen- baum, wie | treu sind dei- ne |';
 export const TEXTE = {
+  schnecke: 'E- mil | kriecht | durch das | Gras, | lang- sam | macht ihm | gro- ßen | Spaß.',
+  frosch: 'Quak, quak, ruft der | di- cke | Frosch auf sei- nem | Stein, | und die an- dern | Frö- sche | stim- men al- le | ein.',
+  schlitten: 'Hui, wir sau- sen | fröh- lich | durch den wei- ßen | Schnee, | mit dem ro- ten | Schlit- ten | bis zum klei- nen | See.',
+  pinguin: 'Links und rechts, | hin und her, | wat- scheln fällt | gar nicht schwer. | Auf dem Bauch | rutscht er dann, | bis er nicht mehr | kann.',
+  zirkus: 'Trab, trab, klei- nes | Zir- kus- pferd, | dreh dich ein- mal | um, | al- le Leu- te | klat- schen laut | und die Pau- ke: | Bumm!',
+  laterne: 'Klei- nes | Licht in der | dunk- len | Nacht, | leuch- te | mir auf dem | Weg, gib auf mich | acht.',
+  bus: 'Al- le Kin- der | stei- gen ein, | je- der kriegt ein | Plätz- chen, | ne- ben mir, da | sitzt ganz klein | un- ser wei- ßes | Kätz- chen.',
   mary: 'Ma- ry had a | lit- tle lamb, | lit- tle lamb, | lit- tle lamb. | Ma- ry had a | lit- tle lamb, its | fleece was white as | snow.',
   haenschen: 'Häns- chen klein | ging al- lein | in die wei- te | Welt hin- ein. | Stock und Hut | steht ihm gut, | ist gar wohl- ge- | mut. | A- ber Mut- ter | wei- net sehr, | hat ja nun kein | Häns- chen mehr. | Da be- sinnt | sich das Kind, | kehrt nach Haus ge- | schwind.',
   jingle1: `${bells} is to ride~in~a | one- horse o- pen | sleigh, hey! | ${bells} is to ride~in~a | one- horse o- pen | sleigh.`,

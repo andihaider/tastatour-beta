@@ -4,6 +4,20 @@ const grip = (sym) => sym.split(' | ').map((c) => voicing(c, 48).map(write).join
 const bossa = (l) => l.split(' ').map((p) => { const [r, f] = p.split('-'); return `${r}:1.5 ${f}:.5 ${f}:1.5 ${r}:.5`; }).join(' | ');
 const NIGHT = 'Dm7 | G7 | Cmaj7 | Cmaj7 | Dm7 | G7 | C6 | A7 | Dm7 | G7 | Em7 | A7 | Dm7 | G7 | Cmaj7 | C6';
 export const SONGS8 = [
+  { id: 'schnecke', title: 'Schnecke Emil', by: 'Tastatour', level: 1, bpm: 76, posR: 'c4', band: 'C G | C | C G | C | C G | C G | F G | C',
+    r: 'c4:2 d4:2 | e4:4 | e4:2 d4:2 | c4:4 | c4:2 d4:2 | e4:2 g4:2 | f4:2 d4:2 | c4:4' },
+  { id: 'frosch', title: 'Froschkonzert', by: 'Tastatour', level: 1, bpm: 96, posR: 'c4', band: 'C | G | G7 | C | C | G | F G | C',
+    r: 'c4 e4 c4 e4 | g4:2 g4:2 | f4 d4 f4 d4 | e4:4 | c4 e4 c4 e4 | g4:2 g4:2 | f4 e4 d4 d4 | c4:4' },
+  { id: 'schlitten', title: 'Schlittenfahrt', by: 'Tastatour', level: 1, bpm: 100, posR: 'c4', band: 'C G | C | C G | C | C F | G | C G | C',
+    r: 'g4 f4 e4 d4 | c4:2 c4:2 | g4 f4 e4 d4 | c4:4 | e4 e4 f4 f4 | g4:2 g4:2 | g4 f4 e4 d4 | c4:4' },
+  { id: 'pinguin', title: 'Pinguin auf dem Eis', by: 'Tastatour', level: 2, bpm: 100, posR: 'c4', band: 'C G | F C | G7 | C | C G | F C | G7 | C',
+    r: 'c4 c4 g4:2 | f4 f4 e4:2 | d4 d4 f4:2 | e4 d4 c4:2 | c4 c4 g4:2 | f4 f4 e4:2 | d4 e4 f4 d4 | c4:4' },
+  { id: 'zirkus', title: 'Zirkuspferd', by: 'Tastatour', level: 2, bpm: 112, posR: 'c4', band: 'C | G7 | C | G | C | G7 | C G | C',
+    r: 'c4 e4 g4 e4 | f4 d4 f4:2 | e4 g4 e4 c4 | d4:4 | c4 e4 g4 e4 | f4 d4 f4:2 | e4 g4 d4 d4 | c4:4' },
+  { id: 'laterne', title: 'Laternenlicht', by: 'Tastatour', level: 2, bpm: 84, posR: 'c4', band: 'C | C | G7 | G | C | C | G7 | C',
+    r: 'e4:2 g4:2 | e4 d4 c4:2 | f4:2 d4:2 | g4:4 | e4:2 g4:2 | e4 d4 c4:2 | f4 d4 e4 d4 | c4:4' },
+  { id: 'bus', title: 'Busfahrt', by: 'Tastatour', level: 2, bpm: 104, posR: 'c4', band: 'C | G7 | C | G | C | G7 | C G | C',
+    r: 'g4 g4 e4 e4 | f4 f4 d4:2 | e4 e4 c4 c4 | d4:2 g4:2 | g4 g4 e4 e4 | f4 f4 d4:2 | e4 d4 c4 d4 | c4:2 c4:2' },
   { id: 'regentropfen', title: 'Regentropfen', by: 'Tastatour', level: 1, bpm: 88, posR: 'c4', band: 'C | C | G | C | C | C | G | C',
     r: 'g4 g4 e4:2 | g4 g4 e4:2 | f4 e4 d4 e4 | c4:4 | g4 g4 e4:2 | g4 g4 e4:2 | f4 d4 e4 d4 | c4:4' },
   { id: 'baer', title: 'Der müde Bär', by: 'Tastatour', level: 1, bpm: 80, posR: 'c4', band: 'C | G | C | G | C | G | C G | C',

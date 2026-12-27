@@ -82,15 +82,15 @@ export function recordPage(root, exit, save) {
     } catch { rec = null; quiet(); if (cv.isConnected) say('Ich darf nicht mithören', 'Erlaube das Mikrofon in den Einstellungen des Browsers und versuch es noch einmal.'); } q('[data-r]') && (q('[data-r]').disabled = false);
   };
 }
-/** save(stück) legt das fertige Stück ab. go: gleich loslegen, ohne nachzufragen (nur wenn nichts zu laden ist) */
-export function hearPage(root, exit, file, save, own) {
-  let dead = false, buf = null, off = () => {}; const q = (x) => root.querySelector(x), id = 'own-' + Date.now().toString(36), keep = setInterval(() => (input.lastActive = now()), 5000), end = () => { dead = true; off(); clearInterval(keep); };
+/** save(stück, { file, notes, p, other }) legt das fertige Stück ab. old: ein schon gespeichertes Stück noch einmal prüfen, { id, title, notes, p, other }. go: gleich loslegen, ohne nachzufragen (nur wenn nichts zu laden ist) */
+export function hearPage(root, exit, file, save, own, old) {
+  let dead = false, buf = null, off = () => {}; const q = (x) => root.querySelector(x), id = old?.id || 'own-' + Date.now().toString(36), keep = setInterval(() => (input.lastActive = now()), 5000), end = () => { dead = true; off(); clearInterval(keep); };
   onLeave(end); const leave = () => { end(); exit(); };
   const shell = (html, title, sub = '') => { root.innerHTML = `<header class="top"><button class="ic" data-x aria-label="Zurück">${icon('back')}</button><button class="tt" data-l><strong>${esc(title)}</strong><small>${sub}</small></button></header>${html}`; q('[data-x]').onclick = leave; };
   const sorry = (t) => { if (!root.isConnected) return; shell(`<div class="step"><div class="txt big"><h2>Das hat nicht geklappt</h2><p>${esc(t)}</p></div><div class="foot"><button class="btn" data-b>Zurück</button></div></div>`, nice(file.name)); q('[data-b]').onclick = leave; };
   const open = async () => {
     shell('<div class="step"><div class="txt big"><h2>Ich öffne die Aufnahme</h2><p>Einen Moment.</p></div></div>', nice(file.name));
-    try { buf = await decode(file); } catch (e) { return sorry(e.user || 'Diese Datei konnte ich nicht öffnen.'); } if (dead) return;
+    try { buf = await decode(file); } catch (e) { return sorry(e.user || 'Diese Datei konnte ich nicht öffnen.'); } if (dead) return; if (old) return check(old.notes, old.p, old.other);
     const g = await card(), miss = await missing({ ...need(!!g, g?.f16), ...REST }), min = Math.max(1, Math.round((buf.duration / 8) * (g ? (MOBIL() ? 3 : 1.2) : MOBIL() ? 14 : 5) / 60)); if (dead) return; if (own && !miss) return work();
     shell(`<div class="step ho"><div class="txt big"><h2>Soll ich die Noten aufschreiben?</h2><p>Ich höre mir die Aufnahme an und schreibe jeden Ton auf. Am besten klappt das, wenn nur ein Klavier spielt. Gesang, Schlagzeug und andere Instrumente bringen mich durcheinander.</p><p class="cap">${min < 2 ? 'Das dauert ungefähr eine Minute.' : `Das dauert ungefähr ${min} Minuten.`} Lass die App dabei offen.${miss ? ` Beim ersten Mal lade ich ${MB(miss)} dazu, danach geht es ohne Internet.` : ''} Die Aufnahme bleibt auf deinem Gerät.</p></div><div class="foot"><button class="btn" data-g>Noten aufschreiben</button></div></div>`, nice(file.name), time(buf.duration)); q('[data-g]').onclick = work;
   };
@@ -106,7 +106,7 @@ export function hearPage(root, exit, file, save, own) {
   };
   // Prüfen: Aufnahme und Noten an derselben Stelle vergleichen, Fehler antippen
   function check(notes, p, other) {
-    let title = nice(file.name), song, comp, ck, dur = [], pos = Math.max(0, notes[0].on - .4), run = null, mode = 'noten', timer = 0, sel = null, view = null, unsure = -1; const undo = [], END = Math.min(buf.duration, Math.max(...notes.map((n) => n.off)) + .5);
+    let title = old?.title || nice(file.name), song, comp, ck, dur = [], pos = Math.max(0, notes[0].on - .4), run = null, mode = 'noten', timer = 0, sel = null, view = null, unsure = -1; const undo = []; let fresh = !old; const END = Math.min(buf.duration, Math.max(...notes.map((n) => n.off)) + .5);
     const make = () => {
       song = write(lay(notes, p), title, { id, title, by: 'Aus einer Aufnahme' }); comp = prepare(song); ck = clock(p, Math.min(...notes.map((n) => n.on))); const by = new Map(); notes.forEach((n) => (by.get(n.m) || by.set(n.m, []).get(n.m)).push(n));
       dur = played(song).map((n) => { const a = ck.sec(n.t), z = ck.sec(n.t + n.d), src = (by.get(n.m) || []).reduce((b, x) => (!b || Math.abs(x.on - a) < Math.abs(b.on - a) ? x : b), null); return { ...n, a, z, src }; }).sort((x, y) => x.a - y.a);
@@ -137,7 +137,7 @@ export function hearPage(root, exit, file, save, own) {
       halt(); face(); sel = n; pos = Math.max(0, n.a); playNote(n.m, { dur: .6, vel: .6 }); const s = n.src; if (!s) return;
       sheet(`<h2>${nameP(n.p)}, ${n.h === 'r' ? 'rechte' : 'linke'} Hand</h2>${s.u ? '<p class="cap">Hier war ich mir nicht sicher. Vielleicht klingt nur ein anderer Ton mit.</p>' : ''}<div class="row"><button class="btn ghost" data-lo>Tiefer</button><button class="btn ghost" data-hi>Höher</button></div><div class="row"><button class="btn ghost" data-h>${n.h === 'r' ? 'Links' : 'Rechts'} spielen</button><button class="btn ghost" data-d>Ton löschen</button></div><div class="row"><button class="btn" data-k>${s.u ? 'Stimmt so' : 'Passt'}</button></div>`, (d, close) => {
         const on = (k, f) => (d.querySelector(k).onclick = () => { close(); change(f); if (k === '[data-lo]' || k === '[data-hi]') playNote(s.m, { dur: .6, vel: .6 }); });
-        on('[data-lo]', () => { if (s.m < 22) return false; s.m--; s.u = false; }); on('[data-hi]', () => { if (s.m > 107) return false; s.m++; s.u = false; }); on('[data-h]', () => { s.fh = n.h === 'r' ? 'l' : 'r'; }); on('[data-d]', () => { if (notes.length < 9) return false; notes = notes.filter((x) => x !== s); }); d.querySelector('[data-k]').onclick = () => { s.u = false; close(); face(); }; d.addEventListener('close', () => { if (sel === n) sel = null; });
+        on('[data-lo]', () => { if (s.m < 22) return false; s.m--; s.u = false; }); on('[data-hi]', () => { if (s.m > 107) return false; s.m++; s.u = false; }); on('[data-h]', () => { s.fh = n.h === 'r' ? 'l' : 'r'; }); on('[data-d]', () => { if (notes.length < 9) return false; notes = notes.filter((x) => x !== s); }); d.querySelector('[data-k]').onclick = () => { s.u = false; fresh = true; close(); face(); }; d.addEventListener('close', () => { if (sel === n) sel = null; });
       });
     };
     // Ziehen verschiebt, Tippen wählt den nächsten Ton
@@ -148,7 +148,7 @@ export function hearPage(root, exit, file, save, own) {
     range.oninput = () => { halt(); face(); pos = range.value / 10; }; root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { mode = b.dataset.m; if (run) { run.g.gain.setTargetAtTime(LOUD[mode], run.ctx.currentTime, .03); if (mode === 'original') stopAll(); else run.i = Math.max(0, dur.findIndex((n) => n.a >= at() + .02)); } face(); if (!run) go(); }));
     q('[data-p]').onclick = () => (run ? stop() : go()); q('[data-z]').onclick = () => { const live = !!run, t = at(); halt(); [notes, p] = undo.pop(); make(); pos = t; face(); if (live) go(); };
     q('[data-un]').onclick = () => { const l = odd(); if (!l.length) return; const t = at() + (unsure < 0 ? -.05 : .02), n = l.find((x) => x.a > t) || l[0]; unsure = 1; pick(n); };
-    q('[data-l]').onclick = () => { stop(); sheet(`<h2>Wie heißt das Stück?</h2><label class="f">Titel<input maxlength="60" autocomplete="off" value="${esc(title)}"></label><div class="row"><button class="btn" data-k>Fertig</button></div>`, (d, close) => { const i = d.querySelector('input'), ok = () => { title = i.value.trim() || title; song.title = title; q('[data-l] strong').textContent = title; close(); }; d.querySelector('[data-k]').onclick = ok; i.onkeydown = (e) => e.key === 'Enter' && ok(); }); };
+    q('[data-l]').onclick = () => { stop(); sheet(`<h2>Wie heißt das Stück?</h2><label class="f">Titel<input maxlength="60" autocomplete="off" value="${esc(title)}"></label><div class="row"><button class="btn" data-k>Fertig</button></div>`, (d, close) => { const i = d.querySelector('input'), ok = () => { fresh = true; title = i.value.trim() || title; song.title = title; q('[data-l] strong').textContent = title; close(); }; d.querySelector('[data-k]').onclick = ok; i.onkeydown = (e) => e.key === 'Enter' && ok(); }); };
     q('[data-tk]').onclick = () => sheet('<h2>Takt anpassen</h2><p class="cap">Zähl bei der Aufnahme mit. Liegt die Eins nicht am Taktanfang, schieb sie weiter.</p><div class="ho-k"></div>', (d) => {
       const box = d.querySelector('.ho-k'), paint = () => {
         box.innerHTML = `<div class="seg" role="group" aria-label="Taktart">${METERS(p).map((m) => `<button data-t="${m}" aria-pressed="${m[0] === p.num && m[1] === p.den}">${m.join('/')}</button>`).join('')}</div><div class="row"><button class="btn ghost" data-one>Eins einen Schlag weiter</button></div><div class="row"><button class="btn ghost" data-slow>Tempo halb</button><button class="btn ghost" data-fast>Tempo doppelt</button></div><p class="cap">Jetzt: ${song.meter.join('/')} Takt, Tempo ${song.bpm}, ${song.bars.length} Takte</p>`;
@@ -156,7 +156,7 @@ export function hearPage(root, exit, file, save, own) {
         for (const [k, n] of [['[data-slow]', .5], ['[data-fast]', 2]]) { const l = level(p, n, notes), b = box.querySelector(k); b.disabled = !l; b.onclick = () => { change(() => { p = l; }); paint(); }; }
       }; paint();
     });
-    q('[data-ok]').onclick = () => { stop(); end(); save(song); }; off = halt; q('[data-x]').onclick = () => { stop(); sheet('<h2>Noten verwerfen?</h2><p>Die Noten sind noch nicht gespeichert.</p><div class="row"><button class="btn" data-s>Speichern</button><button class="btn ghost" data-n>Verwerfen</button></div>', (d, close) => { d.querySelector('[data-s]').onclick = () => { close(); q('[data-ok]').click(); }; d.querySelector('[data-n]').onclick = () => { close(); leave(); }; }); };
+    q('[data-ok]').onclick = () => { stop(); end(); save(song, { file, notes, p, other }); }; off = halt; q('[data-x]').onclick = () => { stop(); if (!fresh && !undo.length) return leave(); sheet(`<h2>${old ? 'Änderungen verwerfen?' : 'Noten verwerfen?'}</h2><p>${old ? 'Deine Änderungen sind' : 'Die Noten sind'} noch nicht gespeichert.</p><div class="row"><button class="btn" data-s>Speichern</button><button class="btn ghost" data-n>Verwerfen</button></div>`, (d, close) => { d.querySelector('[data-s]').onclick = () => { close(); q('[data-ok]').click(); }; d.querySelector('[data-n]').onclick = () => { close(); leave(); }; }); };
     face(); hint(); frame(); if (store.d.settings) root.dataset.fertig = notes.length;
   }
   open();
