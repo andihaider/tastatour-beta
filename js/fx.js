@@ -1,18 +1,15 @@
 // Spielgefühl: Toni, Serien, Konfetti, Abschluss-Bildschirme
 import { hue } from './look.js';
+import { fig } from './comic.js';
 import { icon } from './ui.js';
 import { now, playNote, ding } from './audio.js';
 
-const EYES = {
-  froh: '<ellipse cx="37" cy="62" rx="5" ry="6.500"/><ellipse cx="63" cy="62" rx="5" ry="6.500"/><path d="M40 77q10 9 20 0" fill="none"/>',
-  jubel: '<path d="M31 64q6-9 12 0M57 64q6-9 12 0" fill="none"/><path d="M38 74h24q-2 14-12 14t-12-14z"/>',
-  denkt: '<ellipse cx="39" cy="59" rx="5" ry="6.500"/><ellipse cx="65" cy="59" rx="5" ry="6.500"/><path d="M43 80h13" fill="none"/>',
-  oh: '<ellipse cx="37" cy="62" rx="5" ry="6.500"/><ellipse cx="63" cy="62" rx="5" ry="6.500"/><path d="M41 82q9-7 18 0" fill="none"/>',
-  hoert: '<path d="M31 63q6 5 12 0M57 63q6 5 12 0" fill="none"/><path d="M43 77q7 6 14 0" fill="none"/>',
-};
-const ARMS = { jubel: 'M20 78Q4 66 6 44M80 78Q96 66 94 44', denkt: 'M20 84Q8 92 10 104M80 84Q92 86 70 92', hoert: 'M20 80Q2 66 16 54M80 80Q98 66 84 54' };
-/** Toni, die weiße Taste mit der schwarzen Tolle. mood: froh, jubel, denkt, oh, hoert */
-export const toni = (mood = 'froh', cls = '') => `<svg class="toni ${mood} ${cls}" viewBox="0 0 100 128" aria-hidden="true"><g stroke="#24352c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path class="legs" d="M38 112v11M62 112v11" fill="none"/><path class="arms" d="${ARMS[mood] || 'M20 80Q6 88 8 102M80 80Q94 88 92 102'}" fill="none"/><path d="M20 14h60v88q0 11-11 11H31q-11 0-11-11z" fill="#fffdf8"/><path d="M50 6h25v32q0 7-7 7H57q-7 0-7-7z" fill="#24352c"/><g fill="#efbd9c" stroke="none"><circle cx="28" cy="75" r="4.500"/><circle cx="72" cy="75" r="4.500"/></g><g class="face" fill="#24352c" stroke-width="3.500">${EYES[mood] || EYES.froh}</g></g><g class="bow" transform="translate(36 17) rotate(-12)" fill="var(--bow)" style="fill:var(--bow)"><path d="M0 0C-7-12-22-13-21-1s15 10 21 1zM0 0C7-12 22-13 21-1S6 9 0 0z"/><circle r="4.600" stroke="#fffdf8" stroke-width="1.600"/></g></svg>`;
+/** Die Hauptfigur sucht man sich aus: Toni mit Fliege oder Melli mit Schleife und Zopf */
+export const HEROES = [['toni', 'Toni', 'Bleibt cool, auch wenn es schwer wird'], ['melli', 'Melli', 'Hat immer eine Melodie im Kopf']];
+let hero = 'toni'; export const cast = (h) => (hero = HEROES.some((x) => x[0] === h) ? h : 'toni'), heroName = () => HEROES.find((x) => x[0] === hero)[1];
+/** Miene der App → [Miene, Arme] im Comic */
+const POSE = { froh: ['froh', 'steh'], jubel: ['lach', 'hoch'], denkt: ['frage', 'steh'], oh: ['schreck', 'angst'], hoert: ['sanft', 'steh'], mutig: ['mut', 'faust'] };
+export const toni = (mood = 'froh', cls = '', who = hero) => { const [m, arm] = POSE[mood] || POSE.froh; return `<svg class="toni ${mood} ${cls}" viewBox="-62 -164 134 172" aria-hidden="true">${fig(who, 0, 0, { mood: m, arm })}</svg>`; };
 
 /** Antwort melden. ok: true, false oder null (nur Fortschritt); part: Anteil des Schritts, der danach geschafft ist */
 export const answer = (el, ok, part = null, still = false) => el.dispatchEvent(new CustomEvent('answer', { bubbles: true, detail: { ok, part, still } }));

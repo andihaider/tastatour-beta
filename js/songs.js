@@ -9,6 +9,7 @@ import { SONGS7 } from './songs7.js';
 import { SONGS8 } from './songs8.js';
 import { TEXTE } from './texte.js';
 import { SONGS9, ETUDES9 } from './songs9.js';
+import { SONGS10 } from './songs10.js';
 import { compile } from './theory.js';
 import { lite, gauge } from './arrange.js';
 import { store } from './store.js';
@@ -146,7 +147,7 @@ export const ETUDES = [
   { id: 'e-skala', title: 'C-Dur-Tonleiter', by: 'rechte Hand', level: 7, bpm: 60, r: "c4'1 d4'2 e4'3 f4'1 | g4'2 a4'3 b4'4 c5'5 | c5'5 b4'4 a4'3 g4'2 | f4'1 e4'3 d4'2 c4'1" },
 ];
 
-SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6, ...SONGS7, ...SONGS8, ...SONGS9);
+SONGS.push(...SONGS2, ...SONGS3, ...SONGS4, ...SONGS5, ...SONGS6, ...SONGS7, ...SONGS8, ...SONGS9, ...SONGS10);
 ETUDES.push(...ETUDES9); ETUDES.sort((a, b) => a.level - b.level);
 SONGS.sort((a, b) => a.level - b.level);
 // Akkordsymbole aus der linken Hand ableiten, damit diese Lieder auch als Leadsheet gehen

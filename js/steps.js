@@ -11,6 +11,7 @@ import { now, click, playNote, stopAll, chime, warm, outLag } from './audio.js';
 import { store, rateNote, strength, bump, dayKey, daysAgo } from './store.js';
 import { icon, stars, esc, speak, hush, sheet } from './ui.js';
 import { more } from './train.js';
+import { szene } from './story.js';
 import { answer, praiseWord, toni, tiles, countUp, confetti, fanfare } from './fx.js';
 
 export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -38,6 +39,7 @@ const PICS = {
   sonate: parts('Vorstellen, Verarbeiten, Zurückkehren', [[10, 96, '1 und 2', '#ec9f6e', 'Vorstellen'], [112, 96, '?', '#86b8de', 'Verarbeiten'], [214, 96, '1 und 2', '#ec9f6e', 'Zurück']]),
 };
 export function picture(el, p) {
+  if (p.k === 'comic') return (el.innerHTML = szene(p.art));
   if (p.k === 'hands') return (el.innerHTML = HANDS);
   if (p.k === 'hand') return handView(el, p);
   if (p.k === 'ball') return (el.innerHTML = BALL);

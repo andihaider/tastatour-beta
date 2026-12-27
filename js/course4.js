@@ -1,0 +1,30 @@
+// Zwischendurch: Zwischen den Übungen gibt es immer wieder ein Stück, das einfach Spaß macht. Keine neue Theorie, nur hören und spielen
+import { I, P, L } from './course2.js';
+const ART = { dreilied: 'luecke', dreibass: 'dritter', bergauf: 'spuk', orgelschreck: 'spuk', schicksal: 'donner', heldenreise: 'donner', aufbruch: 'donner', nachtwache: 'nacht', barcarole: 'nacht', sternenfeld: 'nacht', nachtzug: 'nacht', kathedrale: 'nacht', prelude4: 'nacht', nocturne: 'nacht', pathetique: 'nacht', prelude7: 'nacht', zuzweit: 'nacht' };
+const Z = (stage, after, song, title, text, how) => { const links = [{ t: 'listen', song }, P(song, 'wait', 'l'), P(song, 'tempo', 'l')], kurz = [{ t: 'listen', song }, P(song, 'wait', 'r'), P(song, 'tempo', 'r')], zwei = [{ t: 'listen', song }, P(song, 'wait', 'b'), P(song, 'tempo', 'b')], gross = [{ t: 'listen', song }, P(song, 'wait', 'r'), P(song, 'wait', 'l'), P(song, 'wait', 'b'), P(song, 'tempo', 'b')]; return [stage - 1, after, Object.assign(L('z-' + song, title, I(title, text, { k: 'comic', art: ART[song] }), ...{ links, kurz, zwei, gross }[how]), { quick: true })]; };
+export const QUICK = [
+  Z(1, 'fg', 'zweifinger', 'Zwei-Finger-Walzer', 'Zwei Zeigefinger reichen. Rechts liegt auf G, links direkt daneben auf F. Jeder Ton kommt sechsmal, dann wandern die Finger auseinander.', 'zwei'),
+  Z(1, 'zweilieder', 'dreilied', 'Das Lied der drei', 'Das haben Toni und Melli jeden Abend gespielt. Damals waren sie noch zu dritt.', 'kurz'),
+  Z(2, 'takt', 'floh', 'Der Flohwalzer', 'Den kennt jeder. Rechts gibt es nur zwei Griffe, links hüpft ein einzelner Finger über die schwarzen Tasten. Schau ruhig auf deine Hände.', 'zwei'),
+  Z(2, 'ode1', 'eliseauf', 'Neun berühmte Töne', 'So fängt „Für Elise“ an. Die ganze Seite kommt später, aber diesen Anfang kannst du heute schon jemandem vorspielen.', 'kurz'),
+  Z(3, 'punkt', 'bergauf', 'Der Bergkönig schleicht', 'Eine Melodie wie aus einem Zeichentrickfilm. Spiel sie erst ganz leise, dann immer lauter.', 'kurz'),
+  Z(4, 'abstand', 'schicksal', 'Ta-ta-ta-taaa', 'Vier Töne, die auf der ganzen Welt jeder erkennt. Rechts ruft, links antwortet.', 'zwei'),
+  Z(4, 'lage2', 'nachtwache', 'Der Nachtwächter', 'Alles schläft, nur deine linke Hand dreht noch eine Runde.', 'links'),
+  Z(5, 'ganzhalb', 'zuzweit', 'Zu zweit', 'Beide Hände, ein ruhiges Stück. Einfach spielen.', 'gross'),
+  Z(6, 'quinten', 'aufbruch', 'Aufbruch', 'Klingt groß, ist aber leicht: Links wechseln sich nur zwei Finger ab.', 'gross'),
+  Z(7, 'gegen', 'orgelschreck', 'Orgelschreck', 'Der gruseligste Anfang der Musikgeschichte. Mach es laut.', 'zwei'),
+  Z(8, 'wege8', 'barcarole', 'Barcarole', 'Ein Lied, das schaukelt wie ein Boot. Lass dir Zeit.', 'gross'),
+  Z(8, 'woerter', 'cancan', 'Cancan', 'Das ist der Tanz mit den hohen Beinen. Fang langsam an, schnell wird es von allein.', 'gross'),
+  Z(9, 'transponieren', 'nachtmusik', 'Eine kleine Nachtmusik', 'Mozart war 31, als er das schrieb. Es klingt bis heute wie ein Klingeln an der Tür.', 'gross'),
+  Z(10, 'demoll', 'sinfonie40', 'Mozart in g-Moll', 'Drei Töne, die immer wieder seufzen. So eilig kann Moll sein.', 'gross'),
+  Z(10, 'melodisch', 'dreibass', 'Das Lied kehrt zurück', 'Du kennst die Melodie. Jetzt hat sie einen Bass. Hör, wie viel ohne ihn gefehlt hat.', 'gross'),
+  Z(11, 'wege', 'sternenfeld', 'Sternenfeld', 'Weite Akkorde, ruhige Melodie. Für den Abend.', 'gross'),
+  Z(11, 'funktionen', 'landmann', 'Fröhlicher Landmann', 'Hier darf die linke Hand singen. Rechts begleitet nur.', 'gross'),
+  Z(12, 'swing', 'nachtzug', 'Nachtzug', 'Die Räder rollen, du sitzt am Fenster.', 'gross'),
+  Z(12, 'penta', 'kathedrale', 'Kathedrale', 'Große Klänge, viel Raum. Lass jeden Akkord ausklingen.', 'gross'),
+  Z(13, 'fuenfviertel', 'heldenreise', 'Heldenreise', 'Nach dem ganzen Zählen einfach nur spielen. Du bist schon weit gekommen.', 'gross'),
+  Z(13, 'hanon', 'prelude4', 'Chopin ganz leise', 'Links verändert sich immer nur ein Ton. Genau das macht es so traurig schön.', 'gross'),
+  Z(14, 'alleintervalle', 'nocturne', 'Nocturne', 'Ein Stück für die Nacht, von Chopin. Rechts singt, links wiegt.', 'gross'),
+  Z(15, 'akkordtoene', 'pathetique', 'Pathétique', 'Eine der schönsten Melodien von Beethoven. Heute ganz ohne Jazz.', 'gross'),
+  Z(16, 'form', 'prelude7', 'Ein Atemzug Chopin', 'Kaum eine Minute lang und trotzdem ein ganzes Stück.', 'gross'),
+];
