@@ -25,7 +25,7 @@ const WELT = [
 const X = [58, 139, 221, 302], platz = (i) => { const r = Math.floor(i / 4), k = i % 4; return [X[r % 2 ? 3 - k : k], 542 - r * 127 + [0, 7, -4, 3][k]]; };
 const insel = (y, c) => `<path d="M22 ${y - 24}Q14 ${y - 62} 62 ${y - 64}Q120 ${y - 78} 178 ${y - 64}T300 ${y - 66}Q350 ${y - 60} 341 ${y - 16}Q346 ${y + 34} 296 ${y + 33}Q240 ${y + 42} 180 ${y + 34}T62 ${y + 34}Q18 ${y + 32} 22 ${y - 24}z" fill="${c}" stroke="${F.ink}" stroke-width="3.500"/>`;
 /** Beginn und Abstand der Einschläge in Sekunden, die Musik läuft im selben Raster */
-export const TAKT = [.6, .15];
+export const TAKT = [.25, .15];
 export const karte = () => {
   const P = Array.from({ length: 16 }, (_, i) => platz(i)), weg = P.map(([x, y], i) => { if (!i) return `M${x} ${y - 4}`; const [a, b] = P[i - 1]; return i % 4 ? `L${x} ${y - 4}` : `C${a + (a > 180 ? 52 : -52)} ${b - 34} ${x + (x > 180 ? 52 : -52)} ${y + 40} ${x} ${y - 4}`; }).join('');
   const land = [F.green, F.sand, '#9fc3cf', '#a993c0'].map((c, r) => insel(542 - r * 127, c)).join('');

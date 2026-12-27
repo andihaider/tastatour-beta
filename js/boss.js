@@ -2,7 +2,9 @@
 import { store } from './store.js';
 import { STAGES } from './course.js';
 import { playNote, now } from './audio.js';
-import { F, fig, metro } from './comic.js';
+import { input } from './input.js';
+import { Keys } from './keys.js';
+import { F, fig, metro, page, panel, rect, fill, rays, raster, speed, pow, say, mo } from './comic.js';
 const D = F.ink, U = F.red, H = F.white, G = F.teal;
 /** Kostüm je Stufe: [vor dem Gesicht, auf dem Kopf] */
 const HUT = [
@@ -54,7 +56,7 @@ const BOSS = [
   ['Professor Jazz', 'Regeln? Kenne ich nicht. Und du kennst sie viel zu gut!', 'Das war nicht abgesprochen!', 'Frei spielen, das mag es nicht. Kommt ins Schloss. Schnell!', 'den Jazz', 'Der Jazzclub'],
   ['König Fiesling von Taste', 'Alle Tasten gehören mir. Nur zwei fehlen mir noch: ihr!', 'Unmöglich!', 'Weißt du, ich war selbst mal eine Taste. Nur verstimmt.', 'alle Melodien der Welt', 'Schloss Taste'],
 ];
-const FINALE = ['Das Metronom', 'Tick. Tack. Basso gehört mir. Alles, was klingt, gehört mir. Tack.', 'Tick... tock? Falsch gezählt!', 'Ti... ck... Ta...', 'alle Melodien der Welt', 'Schloss Taste'];
+const FINALE = ['Das Metronom', 'Tick. Tack. Basso gehört mir. Seinen Ton vermisst doch keiner. Tack.', 'Tick... tock? Falsch gezählt!', 'Habt ihr das gehört? Das war mein Ton. Das war ich!', 'alle Melodien der Welt', 'Schloss Taste'];
 export const boss = (si) => (si === 15 && enthuellt() ? FINALE : BOSS[si]);
 /** Kraft vor dem Kampf in Prozent: Jede geschaffte Lektion der Stufe schwächt ihn, bis auf die Hälfte */
 export function power(si) { if (si < store.d.passed) return 0; const l = STAGES[si].lessons.filter((x) => !x.exam); return Math.round(100 - (50 * Math.min(l.length, l.filter((x) => store.d.lessons[x.id]).length)) / l.length); }
@@ -69,6 +71,31 @@ export function klavier(n = freed(), from = n) {
 }
 export const bar = (v, from = v) => `<div class="kraft" role="img" aria-label="Kraft ${Math.round(v)} Prozent"><i style="--a:${from}%;--b:${v}%;width:${v}%"></i></div>`;
 const boom = (good) => (good ? [[48, 0], [55, .05], [60, .1], [67, .16]] : [[49, 0], [48, .12]]).forEach(([m, t]) => playNote(m, { t: now() + t, dur: .4, vel: .5 }));
+/** Der letzte Schlag: Beethovens Anfang bleibt auf einem offenen Akkord stehen. Erst das tiefste C bringt ihn nach Hause, und das ist Bassos Ton. Hier kann man nicht mehr verlieren */
+function schlag(step) {
+  const bild = (el, inner, over) => { el.innerHTML = page([panel(rect(10, 10, 340, 280), inner, over)], 300); el.querySelector('.pnl').classList.add('an'); };
+  return new Promise((done) => {
+    step.className = 'step schlag'; step.innerHTML = '<div class="szene"></div><div class="txt mid"><h2>Ein Ton fehlt noch</h2><p class="fb" aria-live="polite">Das Stück will nach Hause.<br>Spiel das tiefste C.</p></div><div class="keysbox"></div><div class="foot" hidden><button class="btn">Weiter</button></div>';
+    const q = (x) => step.querySelector(x), szene = q('.szene'), keys = new Keys(q('.keysbox'), 36, innerWidth < 600 ? 48 : 60); let over = false;
+    bild(szene, fill(10, 10, 340, 280, F.plum) + rays(236, 150, 13, F.night) + raster(10, 10, 340, 280, F.ink, { max: 6, o: .5 }) + `<g class="tickt">${metro(238, 276, 1.12, { mad: true, arm: -23 })}</g>` + mo('li', 0, fig('basso', 88, 284, { s: .98, mood: 'mut', arm: 'faust', c: 'still' }), { x: '-130px' }), say(112, 44, ['DER LETZTE TON', 'FEHLT EUCH. TACK!'], [204, 92], { kind: 'grusel', size: 12.5 }) + mo('pop', 1.1, say(90, 114, ['DAS IST MEINER!'], [96, 142], { size: 12.5 }).replace('class="blase"', '')));
+    [43, 50, 59, 62, 67].forEach((m) => playNote(m, { t: now() + .15, dur: 2.6, vel: .4 })); input.quiet(3); keys.mark(36, 'l');
+    const off = input.onHeard(({ midi: m, src, down }) => {
+      if (over || !down) return; if (!step.isConnected) return off();
+      // Am Mikrofon klingt das tiefe C oft wie seine Oktave. Am großen Klavier zählt jedes noch tiefere C und die allerletzte Taste
+      if (src === 'mic' ? m % 12 || m > 60 : ![21, 24, 36].includes(m)) { if (src !== 'mic') q('.fb').textContent = m > 36 ? 'Noch tiefer. Weiter nach links, bis zum tiefsten C.' : 'Fast. Es ist das C daneben.'; return; }
+      over = true; off(); input.clear(); treffer();
+    });
+    const warte = () => input.expect([36], { hit: () => over || warte() }); warte();
+    const treffer = () => {
+      const t = now(); [[24, 0, 4.5, 1], [36, 0, 4.5, 1], [31, 0, 3, .6], [30, .04, .5, .6], [90, .06, .3, .4], [85, .13, .3, .36], [78, .2, .3, .32]].forEach(([m, a, d, v]) => playNote(m, { t: t + a, dur: d, vel: v }));
+      [48, 55, 60, 64, 67, 72, 76].forEach((m, i) => playNote(m, { t: t + 1.5 + i * .05, dur: 3, vel: .5 }));
+      const teil = [[-120, -60, -200], [-70, -150, 160], [60, -170, -120], [120, -90, 220], [-140, 30, 90], [130, 40, -170], [10, -190, 60]].map(([x, y, r], i) => `<g transform="translate(${200 + x * .9} ${170 + y * .75}) rotate(${r})">${mo('teil', 0, `<path d="${['M-18-9L12-13L20 7L-8 11z', 'M-10-14L14-6L6 14L-14 8z'][i % 2]}" fill="${i % 3 ? F.wood : F.orange}" stroke="${F.ink}" stroke-width="3.500"/>`)}</g>`).join('');
+      step.classList.add('bumm'); bild(szene, fill(10, 10, 340, 280, F.sand) + rays(200, 160, 17, F.orange) + raster(10, 10, 340, 280, F.red, { dir: 90, max: 5, o: .6 }) + speed(200, 150, 110, 60) + metro(238, 290, .96, { wach: false, arm: 78 }) + teil, fig('basso', 82, 290, { s: 1.06, mood: 'lach', arm: 'hoch', c: 'wipp' }) + pow('BOMMM!', 226, 112, 158, { size: 52, rot: -6 }));
+      keys.clear(); keys.mark(36, 'ok'); q('h2').textContent = 'Der tiefste Ton trifft!'; q('.fb').innerHTML = 'Keiner hat ihn je gespielt.<br>Bis du kamst.';
+      setTimeout(() => { if (!step.isConnected) return; q('.keysbox').remove(); q('.foot').hidden = false; q('.btn').onclick = done; q('.btn').focus({ preventScroll: true }); }, 1900);
+    };
+  });
+}
 /** Kampf durch eine Prüfung. Bei 75 % über alle Aufgaben ist seine Kraft genau weg, wie bei der Prüfung selbst */
 export function fight(root, si, n) {
   const P = power(si) || 50, need = n * .75; let sum = 0, hits = 0, tries = 0, part = 0, face = 0, hp = P; const at = (s) => Math.max(0, P * (1 - s / need)), box = document.createElement('div'); box.className = 'bossbox'; box.setAttribute('aria-hidden', 'true'); root.append(box);
@@ -78,7 +105,7 @@ export function fight(root, si, n) {
     get left() { return Math.round(at(sum)); }, get start() { return P; }, end() { clearTimeout(face); box.remove(); },
     /** Nach jeder Aufgabe: Schlagabtausch zum Ansehen */
     async round(step, score, last) {
-      const a = at(sum); sum += score; hits = tries = part = 0; const over = last && sum >= need, b = over ? 0 : Math.max(last ? at(sum) : 3, at(sum)); hp = b; box.hidden = true; if (last) return;
+      const a = at(sum); sum += score; hits = tries = part = 0; const over = last && sum >= need, b = over ? 0 : Math.max(last ? at(sum) : 3, at(sum)); hp = b; box.hidden = true; if (last) return over && si === 15 && enthuellt() ? schlag(step) : undefined;
       const good = score >= .6, B = boss(si), tick = si === 15 && enthuellt(); step.className = 'step result hieb'; step.innerHTML = `<div class="txt big mid"><p class="bub">${good ? B[2] : score >= .3 ? (tick ? 'Tick. Nur ein Kratzer.' : 'Ha! Nur ein Streifschuss!') : tick ? 'Tack. Tack. Tack. Daneben.' : 'Hahaha! Daneben!'}</p>${fies(good ? 'treffer' : 'lacht', si, good ? 'hit' : 'haha')}${bar(b, a)}<h2>${good ? 'Treffer!' : score >= .3 ? 'Knapp getroffen' : 'Das ging vorbei'}</h2><p>Noch ${Math.max(1, Math.round(b))} % Kraft</p></div><div class="foot"><button class="btn">Weiter angreifen</button></div>`;
       boom(good); await new Promise((ok) => (step.querySelector('.btn').onclick = ok)); box.hidden = false; paint('lacht');
     },
