@@ -58,16 +58,32 @@ export async function hear(b, tell, dead = () => false, force) {
       const show = () => { let k = 0; while (k < all && segs[k] !== undefined) k++; tell({ step: 'hören', part: 1 - (first - done) / all, left: done > 1 ? ((now() - t0) / done) * (first - done) : null, notes: k ? join(segs.slice(0, k)).filter((x) => x.m > 0) : [] }); };
       show(); await Promise.all(crew.map(async (h) => { while (todo.length) { if (dead()) throw fail(''); const i = todo.shift(); segs[i] = (await h.ask({ n: i })).r || null; done++; show(); } }));
       if (dead()) throw fail(''); tell({ step: 'takt' }); const raw = join(segs), notes = raw.filter((x) => x.m > 0); if (notes.length < 8) throw fail('Ich höre in dieser Aufnahme kaum Klaviertöne. Am besten klappt es, wenn nur ein Klavier spielt.');
-      net = (await crew[0].ask({ takt: true })).takt; const r = await crew[0].ask({ clean: notes }); return { notes: r.clean, net, pure: r.pure, gpu: !!gpu };
+      net = (await crew[0].ask({ takt: true })).takt; const r = await crew[0].ask({ clean: notes }); return { notes: r.clean, net, other: r.other, gpu: !!gpu };
     } catch (e) { close(); if (e?.user !== undefined || dead()) throw e; if (gpu) { gpu = null; continue; } if (tries++) throw fail('Das hat dieses Gerät nicht geschafft. Mach andere Apps zu und versuch es noch einmal.'); }
   } finally { close(); }
 }
 
 // ——— Seite
-const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, MB = (n) => `${Math.max(1, Math.round(n / 1e6))} MB`, nice = (n) => n.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').trim().slice(0, 80) || 'Aufnahme';
+const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, MB = (n) => `${Math.max(1, Math.round(n / 1e6))} MB`, nice = (n) => n.replace(/\.[a-z]\w{1,4}$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 80) || 'Aufnahme';
 const rest = (s) => (s === null || s === undefined ? '' : s < 50 ? 'Noch weniger als eine Minute' : `Noch etwa ${Math.round(s / 60) < 2 ? 'eine Minute' : Math.round(s / 60) + ' Minuten'}`);
-/** save(stück) legt das fertige Stück ab. */
-export function hearPage(root, exit, file, save) {
+/** Ein Klavier mit dem Mikrofon aufnehmen, danach wie eine Datei behandeln */
+export function recordPage(root, exit, save) {
+  root.innerHTML = `<header class="top"><button class="ic" data-x aria-label="Zurück">${icon('back')}</button><button class="tt" tabindex="-1"><strong>Klavier aufnehmen</strong><small>Danach schreibe ich die Noten auf</small></button></header><div class="step ho"><canvas class="ho-r" aria-hidden="true"></canvas><div class="txt ho-w" aria-live="polite"><h2>Bereit?</h2><p>Leg das Handy nah ans Klavier oder an den Lautsprecher. Im Zimmer soll es ruhig sein.</p></div><p class="ho-c" aria-hidden="true">0:00</p><div class="foot"><button class="btn" data-r>Aufnahme starten</button></div></div>`;
+  const q = (x) => root.querySelector(x), cv = q('.ho-r'), say = (h, p) => { q('h2').textContent = h; q('.ho-w p').textContent = p; }, LV = []; let rec = null, t0 = 0, gone = false, an = null, node = null, loud = 0, ends = false;
+  const quiet = () => { try { node?.disconnect(); } catch { /* schon getrennt */ } node = an = null; if (input.mode !== 'mic') input.stopMic(); wake(false); }, drop = () => { gone = true; if (rec && rec.state !== 'inactive') rec.stop(); quiet(); };
+  onLeave(drop); q('[data-x]').onclick = () => { drop(); exit(); };
+  const frame = () => { if (!cv.isConnected || !an) return; requestAnimationFrame(frame); input.lastActive = now(); const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v)); loud = Math.max(loud, m); const s = now() - t0; if (s * 20 > LV.length) LV.push(m); q('.ho-c').textContent = time(s); const { ctx, w, h } = fit(cv), n = Math.floor(w / 4), l = LV.slice(-n); ctx.fillStyle = hue('#a9c9a4'); l.forEach((v, i) => { const z = Math.max(1, Math.min(1, Math.sqrt(v) * 1.1) * h * .44); ctx.fillRect(i * 4, h / 2 - z, 3, z * 2); }); if (s > 6 && loud < .01 && !ends) { ends = true; say('Ich höre fast nichts', 'Geh näher ans Klavier oder dreh lauter.'); } if (s > MAX - 2) stop(); };
+  const stop = () => { if (rec?.state === 'recording') { rec.stop(); q('[data-r]').disabled = true; } };
+  q('[data-r]').onclick = async () => {
+    if (rec) return stop(); q('[data-r]').disabled = true; audio();
+    try { if (!window.MediaRecorder) throw 0; await input.startMic(); if (gone) return quiet(); const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t)), parts = []; rec = new MediaRecorder(input.stream(), { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 192000 }); rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+      rec.onstop = () => { if (gone) return; const s = now() - t0; quiet(); if (s < 3) { rec = null; q('[data-r]').disabled = false; q('[data-r]').textContent = 'Aufnahme starten'; LV.length = 0; return say('Das war zu kurz', 'Nimm wenigstens ein paar Sekunden auf.'); } const d = new Date(); hearPage(root, exit, new File(parts, `Aufnahme vom ${d.getDate()}.${d.getMonth() + 1}.`, { type: rec.mimeType }), save, true); };
+      const c = audio(); an = c.createAnalyser(); an.fftSize = 2048; node = c.createMediaStreamSource(input.stream()); node.connect(an); rec.start(1000); t0 = now(); wake(true); say('Ich nehme auf', 'Spiel oder lass das Lied laufen. Tipp auf „Fertig“, wenn es aus ist.'); q('[data-r]').textContent = 'Fertig'; frame();
+    } catch { rec = null; quiet(); if (cv.isConnected) say('Ich darf nicht mithören', 'Erlaube das Mikrofon in den Einstellungen des Browsers und versuch es noch einmal.'); } q('[data-r]') && (q('[data-r]').disabled = false);
+  };
+}
+/** save(stück) legt das fertige Stück ab. go: gleich loslegen, ohne nachzufragen (nur wenn nichts zu laden ist) */
+export function hearPage(root, exit, file, save, own) {
   let dead = false, buf = null, off = () => {}; const q = (x) => root.querySelector(x), id = 'own-' + Date.now().toString(36), keep = setInterval(() => (input.lastActive = now()), 5000), end = () => { dead = true; off(); clearInterval(keep); };
   onLeave(end); const leave = () => { end(); exit(); };
   const shell = (html, title, sub = '') => { root.innerHTML = `<header class="top"><button class="ic" data-x aria-label="Zurück">${icon('back')}</button><button class="tt" data-l><strong>${esc(title)}</strong><small>${sub}</small></button></header>${html}`; q('[data-x]').onclick = leave; };
@@ -75,7 +91,7 @@ export function hearPage(root, exit, file, save) {
   const open = async () => {
     shell('<div class="step"><div class="txt big"><h2>Ich öffne die Aufnahme</h2><p>Einen Moment.</p></div></div>', nice(file.name));
     try { buf = await decode(file); } catch (e) { return sorry(e.user || 'Diese Datei konnte ich nicht öffnen.'); } if (dead) return;
-    const g = await card(), miss = await missing({ ...need(!!g, g?.f16), ...REST }), min = Math.max(1, Math.round((buf.duration / 8) * (g ? (MOBIL() ? 3 : 1.2) : MOBIL() ? 14 : 5) / 60)); if (dead) return;
+    const g = await card(), miss = await missing({ ...need(!!g, g?.f16), ...REST }), min = Math.max(1, Math.round((buf.duration / 8) * (g ? (MOBIL() ? 3 : 1.2) : MOBIL() ? 14 : 5) / 60)); if (dead) return; if (own && !miss) return work();
     shell(`<div class="step ho"><div class="txt big"><h2>Soll ich die Noten aufschreiben?</h2><p>Ich höre mir die Aufnahme an und schreibe jeden Ton auf. Am besten klappt das, wenn nur ein Klavier spielt. Gesang, Schlagzeug und andere Instrumente bringen mich durcheinander.</p><p class="cap">${min < 2 ? 'Das dauert ungefähr eine Minute.' : `Das dauert ungefähr ${min} Minuten.`} Lass die App dabei offen.${miss ? ` Beim ersten Mal lade ich ${MB(miss)} dazu, danach geht es ohne Internet.` : ''} Die Aufnahme bleibt auf deinem Gerät.</p></div><div class="foot"><button class="btn" data-g>Noten aufschreiben</button></div></div>`, nice(file.name), time(buf.duration)); q('[data-g]').onclick = work;
   };
   const work = async () => {
@@ -86,10 +102,10 @@ export function hearPage(root, exit, file, save) {
     const draw = () => { if (!cv.isConnected) return; const { ctx, w, h } = fit(cv), D = buf.duration; ctx.fillStyle = hue('#ddd3c0'); env.forEach((e, i) => { const z = (e / top) * h * .42; ctx.fillRect((i * w) / W, h / 2 - z, Math.max(1, w / W - 1), z * 2 + 1); }); const rh = Math.max(2, h / 80); for (const n of got) { ctx.fillStyle = hue(n.m < 60 ? '#86b8de' : '#ec9f6e'); ctx.fillRect((n.on / D) * w, h - ((n.m - 21) / 87) * (h - 8) - 4, Math.max(2, ((n.off - n.on) / D) * w), rh); } if (st.step === 'hören') { ctx.fillStyle = hue('#24352c'); ctx.fillRect(Math.min(w - 2, st.part * w), 0, 2, h); } };
     const tell = (s) => { if (dead || !cv.isConnected) return; st = s; if (s.notes) got = s.notes; const [h, p, v] = { laden: ['Ich hole mein Gehör', `Einmalig ${MB(s.size || 0)}. Das behalte ich für das nächste Mal.`, s.part], start: ['Ich mache mich bereit', 'Gleich geht es los.', 0], hören: ['Ich höre zu', [got.length ? `${got.length} Töne bisher.` : '', rest(s.left)].filter(Boolean).join(' ') || 'Der Anfang dauert etwas länger.', s.part], takt: ['Ich zähle den Takt', 'Gleich fertig.', 1] }[s.step]; if (q('h2').textContent !== h) q('h2').textContent = h; q('.ho-w p').textContent = p; q('.meter i').style.width = `${Math.round((v || 0) * 100)}%`; draw(); };
     const ro = new ResizeObserver(draw); ro.observe(cv); tell(st);
-    try { const r = await hear(buf, tell, () => dead); if (dead) return; const p = plan(r.notes, r.net); if (!p) throw fail('Ich finde in dieser Aufnahme keinen Takt.'); check(r.notes, p, r.pure); } catch (e) { if (!dead) { console.warn(e); sorry(e.user || 'Beim Aufschreiben ist etwas schiefgegangen. Versuch es noch einmal.'); } } finally { ro.disconnect(); wake(false); }
+    try { const r = await hear(buf, tell, () => dead); if (dead) return; const p = plan(r.notes, r.net); if (!p) throw fail('Ich finde in dieser Aufnahme keinen Takt.'); check(r.notes, p, r.other); } catch (e) { if (!dead) { console.warn(e); sorry(e.user || 'Beim Aufschreiben ist etwas schiefgegangen. Versuch es noch einmal.'); } } finally { ro.disconnect(); wake(false); }
   };
   // Prüfen: Aufnahme und Noten an derselben Stelle vergleichen, Fehler antippen
-  function check(notes, p, clear) {
+  function check(notes, p, other) {
     let title = nice(file.name), song, comp, ck, dur = [], pos = Math.max(0, notes[0].on - .4), run = null, mode = 'noten', timer = 0, sel = null, view = null, unsure = -1; const undo = [], END = Math.min(buf.duration, Math.max(...notes.map((n) => n.off)) + .5);
     const make = () => {
       song = write(lay(notes, p), title, { id, title, by: 'Aus einer Aufnahme' }); comp = prepare(song); ck = clock(p, Math.min(...notes.map((n) => n.on))); const by = new Map(); notes.forEach((n) => (by.get(n.m) || by.set(n.m, []).get(n.m)).push(n));
@@ -102,7 +118,7 @@ export function hearPage(root, exit, file, save) {
       <div class="foot row"><button class="btn ghost" data-p></button><button class="btn" data-ok>Übernehmen</button></div></div>`, title, 'Antippen zum Umbenennen');
     const cv = q('.ho-s'), range = q('.ho-p input'), at = () => (run ? now() - run.t0 : pos), say = (t) => (q('.ho-t').textContent = t), odd = () => dur.filter((n) => n.src?.u);
     const face = () => { root.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === mode)); q('[data-p]').textContent = run ? 'Stopp' : 'Anhören'; q('[data-tk]').textContent = `${song.meter.join('/')}, Tempo ${song.bpm}`; const n = odd().length; q('[data-un]').hidden = !n; q('[data-un]').textContent = n === 1 ? '1 Ton unsicher' : `${n} Töne unsicher`; q('[data-z]').disabled = !undo.length; };
-    const hint = () => say(clear < .62 ? 'Hier klingt wohl mehr als ein Klavier. Prüf die Noten genau, mir können Töne fehlen.' : song.rough ? 'Hier wurde sehr frei gespielt. Vergleich den Rhythmus mit der Aufnahme.' : 'Hör beides an. Stimmt ein Ton nicht, tipp ihn an.');
+    const hint = () => say(other > .12 ? 'Hier klingt wohl mehr als ein Klavier. Prüf die Noten genau, mir können Töne fehlen.' : song.rough ? 'Hier wurde sehr frei gespielt. Vergleich den Rhythmus mit der Aufnahme.' : 'Hör beides an. Stimmt ein Ton nicht, tipp ihn an.');
     const halt = () => { if (!run) return; pos = Math.max(0, Math.min(END, at())); clearInterval(timer); try { run.g.gain.setTargetAtTime(0, run.ctx.currentTime, .02); run.src.stop(run.ctx.currentTime + .12); } catch { /* schon zu Ende */ } stopAll(); run = null; wake(false); };
     const stop = () => { halt(); if (root.isConnected) face(); };
     // Die Aufnahme läuft immer mit, nur die Lautstärke wechselt: so bleibt beim Umschalten die Stelle gleich

@@ -81,8 +81,10 @@ function snap(notes) {
 }
 /** Tonart mit den wenigsten Vorzeichen im Stück */
 function keyOf(notes, given) {
-  const w = Array(12).fill(0); notes.forEach((n) => (w[n.m % 12] += Math.min(2, n.d) + .3)); const sum = w.reduce((a, b) => a + b, 0), out = (k) => { const s = new Set([0, 2, 4, 5, 7, 9, 11].map((x) => (x + k * 7 + 84) % 12)); return w.reduce((a, x, i) => a + (s.has(i) ? 0 : x), 0) / sum; };
-  let best = 0, c = 9; for (let k = -6; k <= 6; k++) { const x = out(k) + Math.abs(k) * .004; if (x < c) { c = x; best = k; } }
+  // Der Leitton in Moll zählt kaum als fremd, dafür spricht der Dreiklang auf dem Grundton für seine Tonart
+  const w = Array(12).fill(0); notes.forEach((n) => (w[n.m % 12] += Math.min(2, n.d) + .3)); const sum = w.reduce((a, b) => a + b, 0), tri = (r, t) => (w[r] + w[(r + t) % 12] * .6 + w[(r + 7) % 12]) / sum;
+  const out = (k) => { const maj = (k * 7 + 84) % 12, min = (maj + 9) % 12, s = new Set([0, 2, 4, 5, 7, 9, 11].map((x) => (x + maj) % 12)); return w.reduce((a, x, i) => a + (s.has(i) ? 0 : i === (min + 11) % 12 ? .35 * x : i === (min + 9) % 12 ? .7 * x : x), 0) / sum - .5 * Math.max(tri(maj, 4), tri(min, 3)); };
+  let best = 0, c = 9; for (let k = -6; k <= 6; k++) { const x = out(k) + Math.abs(k) * .008; if (x < c) { c = x; best = k; } }
   return given && Math.abs(given) <= 7 && out(given) < c + .08 ? given : best;
 }
 export const parseMidi = (buf, name) => write(readMidi(buf), name);

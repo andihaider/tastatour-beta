@@ -115,13 +115,13 @@ export function clean(notes, x) {
   const always = (m) => { const l = by.get(m - 12) || []; if (l.length < 4) return false; const w = (by.get(m) || []).filter((n) => p.get(n) > .3).length; return w >= l.length * .75; }, hab = new Map(); for (const m of by.keys()) hab.set(m, always(m));
   return mark(notes.filter((n) => { const q = p.get(n) || 0; return !(q > (hab.get(n.m) ? .3 : n.off - n.on < .08 ? Math.min(lim, .5) : lim)); }));
 }
-/** Wie viel vom Klang erklären die gefundenen Töne? 0 bis 1. Klavier allein liegt über .65, Stimme oder Schlagzeug drücken den Wert */
-export function pure(notes, x, fft) {
+/** Anteil der Augenblicke, in denen die gefundenen Töne den Klang kaum erklären. Klavier allein: höchstens .06, mit Stimme oder Schlagzeug ab .19 */
+export function other(notes, x, fft) {
   const N = 8192, re = new Float64Array(N), im = new Float64Array(N), out = [], D = x.length / SR, F = N / SR;
   for (let k = 0; k < 80; k++) {
     const t = ((k + .5) / 80) * (D - .3), a = Math.floor(t * SR); if (a < 0 || a + N > x.length) continue; let e = 0; for (let i = 0; i < N; i++) { const v = x[a + i] * (.5 - .5 * Math.cos((2 * Math.PI * i) / N)); re[i] = v; im[i] = 0; e += v * v; } if (e / N < 1e-6) continue; fft(re, im, N);
     const ok = new Uint8Array(N / 2); for (const n of notes) if (n.on < t + .16 && n.off > t - .6) for (let f = F0(n.m), h = 1; h < 16 && f * h < 6000; h++) for (let i = Math.floor(f * h * .985 * F - 1), z = Math.ceil(f * h * Math.sqrt(1 + .0004 * h * h) * 1.015 * F + 1); i <= z; i++) ok[i] = 1;
     let s = 0, u = 0; for (let i = Math.round(70 * F); i < 6000 * F; i++) { const p = Math.hypot(re[i], im[i]); s += p; if (ok[i]) u += p; } out.push(u / s);
   }
-  out.sort((a, b) => a - b); return out.length ? out[Math.floor(out.length / 4)] : 1;
+  return out.length ? out.filter((v) => v < .3).length / out.length : 0;
 }

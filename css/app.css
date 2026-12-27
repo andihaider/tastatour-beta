@@ -389,3 +389,4 @@ dialog .btn.wide{width:100%;margin-top:18px}
 .ho-k{display:grid;gap:10px}.ho-k .btn{flex-direction:column}.ho-k small{display:block;font-size:14px;font-weight:550;color:var(--soft)}
 @media(orientation:landscape) and (max-height:520px){.ho:has(.ho-s){display:grid;grid-template:minmax(0,1fr) auto auto/1.35fr 1fr;column-gap:10px}.ho-s{grid-area:1/1/2/3;height:100%;min-height:0}.ho-t{display:none}.ho-p{grid-area:2/1}.ho-m{grid-area:2/2;padding:4px 12px 0 0}.ho-b{grid-area:3/1;padding:4px 0 10px 16px}.ho>.foot.row{grid-area:3/2;padding:4px 12px 10px 0}.ho-w{min-height:0;padding-top:6px}.ho>.meter{margin:8px 24px}}
 .planb.rec{width:auto;margin:20px 18px 0;cursor:pointer}
+.ho-c{font-size:44px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums;padding:4px 0 10px}@media(orientation:landscape) and (max-height:520px){.ho-c{font-size:28px;padding:0}}
