@@ -1,5 +1,5 @@
 // Eine Eingabe für alles: Mikrofon, USB-/Bluetooth-MIDI oder Tasten auf dem Bildschirm
-import { NoteListener } from './pitch.js';
+import { NoteListener, Calib } from './pitch.js';
 import { audio, now, playNote, onChime, onBreak, pulse } from './audio.js';
 import { store } from './store.js';
 import { pcOf } from './theory.js';
@@ -10,6 +10,9 @@ let want = null;              // { midis, left:Set, hit, wrong, part }
 onChime((sec) => input.quiet(sec)); onBreak(() => { if (stream) { input.stopMic(); lost = true; input.onLost?.(); } });
 const used = new Set(), last = new Map(); // zuletzt gedrückt je Taste: { k: Eingang und Kanal, t }
 let beat = 0;
+// Gemessener Klang dieses Instruments an diesem Gerät, für alle Spieler hier. Gehört nicht in die Sicherung: Ein anderes Handy hört anders
+const KLANG = 'tastatour-klang'; let lehre = null, frage = null, stille = [], hinweis = false;
+const klang = () => { try { return JSON.parse(localStorage.getItem(KLANG)); } catch { return null; } };
 let offs = [];                // Abstand der letzten klaren Töne zur reinen Stimmung, in Cent
 const taps = new Set(), heard = new Set(), feet = new Set();
 // Keyboards ohne eigenen Klang: Die App spielt die gedrückten Töne selbst, samt Pedal
@@ -33,7 +36,8 @@ export const input = {
     try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur Safari */ } throw e; }
     if (document.hidden) { s.getTracks().forEach((t) => t.stop()); lost = true; throw new Error('hidden'); }
     stream = s; lost = false; audio(); // iPhones halten den Klang beim Einschalten des Mikrofons manchmal an
-    const tr = stream.getAudioTracks()[0], gone = () => { if (stream !== s) return; this.stopMic(); lost = true; this.onLost?.(); };
+    const tr = stream.getAudioTracks()[0]; try { if (tr.getSettings().echoCancellation) await tr.applyConstraints({ echoCancellation: false }); } catch { /* dann eben mit Filter */ }
+    const gone = () => { if (stream !== s) return; this.stopMic(); lost = true; this.onLost?.(); };
     tr.onended = gone; tr.onmute = () => setTimeout(() => tr.muted && !document.hidden && gone(), 900);
     try {
     source = ctx.createMediaStreamSource(stream);
@@ -41,7 +45,7 @@ export const input = {
     source.connect(analyser);
     buf = new Float32Array(NoteListener.SIZE);
     listener = new NoteListener(ctx.sampleRate, store.d.settings.tune);
-    if (want) listener.expect(want.midis);
+    listener.octaveFree = !store.d.settings.strict; listener.calibrate(klang()); if (want) listener.expect(want.midis);
     } catch (e) { this.stopMic(); throw e; }
     raf = requestAnimationFrame(tick); this.onFound?.();
     return true;
@@ -87,6 +91,11 @@ export const input = {
     want = { midis, left: new Set(midis), ...cb }; this.turn++;
     if (listener) { listener.octaveFree = !store.d.settings.strict; listener.expect(midis); }
   },
+  /** Einmessen: studyStart, dann je Taste study(m, { ok, daneben }), am Ende studyDone → Zahl der gelernten Tasten */
+  studyStart() { lehre = listener ? new Calib(listener.rate, listener.cents) : null; },
+  study(m, cb) { frage = m === null ? null : cb; if (m !== null) lehre?.want(m); },
+  studyDone() { const r = lehre?.result(), n = r ? Object.keys(r.k).length : 0; lehre = frage = null; if (n > 7) { try { localStorage.setItem(KLANG, JSON.stringify(r)); } catch { /* voll: gilt dann bis zum Schließen */ } listener?.calibrate(r); } return n; },
+  klang, eingemessen: () => !!klang(), track() { const t = stream?.getAudioTracks()[0]; return t ? { ...t.getSettings(), deviceId: undefined, groupId: undefined } : null; },
   expecting: () => (want ? [...want.left] : []),
   clear() { want = null; listener?.expect([]); },
   onTap(fn) { taps.add(fn); return () => taps.delete(fn); },
@@ -120,15 +129,20 @@ function tick() {
   lastTick = t;
   if (t < quietUntil) { listener.usedOnset = listener.onsetT = t; return; }
   analyser.getFloatTimeDomainData(buf);
-  const r = listener.process(buf, t);
+  if (frage) { const f = frage, ok = lehre.feed(buf, t), s = lehre.r; if (ok) { frage = null; f.ok(); } else if (s?.wrong) f.daneben(s.wrong.midi); else { if (s?.onset) f.seit = t; if (f.seit && lehre.at < 0 && t - f.seit > .5) { f.seit = 0; f.daneben(null); } } return; }
+  const r = listener.process(buf, t); laut(r, t); if (r.off !== null) learn(r.off);
   const m = r.mono && r.mono.clarity > 0.9 ? Math.round(r.mono.midi) : null;
   heard.forEach((f) => f({ midi: m, src: 'mic', down: r.onset, level: r.rms }));
   if (r.onset) { input.lastActive = t; taps.forEach((f) => f(t, 'mic')); }
   if (!want) return;
-  if (r.hit && r.hit.off !== null) learn(r.hit.off);
   if (r.hit) { const w = want; want = null; w.hit(r.hit.t, 'mic'); }
   else if (r.wrong) want.wrong?.(r.wrong.midi, 'mic');
   else if (r.missing !== null) want.missing?.(r.missing);
+}
+/** Läuft nebenbei etwas Lautes? Gemessen wird nur, solange auf Töne gewartet wird und keiner kommt. Ein Hinweis je Sitzung genügt */
+function laut(r, t) {
+  if (hinweis || !want || r.hit || r.onset || !listener.typ) { if (r.hit || !want) stille = []; return; } stille.push(r.rms); if (stille.length < 420) return;
+  const s = stille.sort((a, b) => a - b)[stille.length >> 1]; stille = []; if (s > listener.typ * .22) { hinweis = true; input.onNoise?.(); }
 }
 /** Verstimmte Klaviere: Liegen mehrere Töne gleich weit daneben, stellt sich die Erkennung darauf ein */
 function learn(off) {

@@ -23,6 +23,7 @@ import { freePlay } from './frei.js';
 import { filmPage } from './film.js';
 import { hearPage, recordPage, isAudio } from './hoeren.js';
 import { keepTape, tape, dropTape, drafts } from './original.js';
+import { einmessen, bericht } from './klang.js';
 import { midi, nameOf, nameP, spell, compile, write, chordTones, chordName, symText, scaleTones, rootP, QUAL, MODES, symbolStyle } from './theory.js';
 import { drawSheet } from './train.js';
 import { partsPage, planText, stepText } from './etappen.js';
@@ -64,7 +65,7 @@ function shell(html) {
   app.innerHTML = `<div class="view">${html}</div><nav>${TABS.map(([id, t, i]) => `<button data-t="${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
   $$('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; delete rolle[tab]; render(); }));
   // Auf den Startseiten hört niemand zu: Nach einer halben Minute geht das Mikrofon aus und kommt mit der nächsten Übung wieder
-  clearTimeout(ruhe); ruhe = setTimeout(() => app.classList.contains('home') && input.stopMic(), 30000);
+  clearTimeout(ruhe); ruhe = setTimeout(() => app.classList.contains('home') && input.stopMic(), 120000);
   // Zurück aus einer Übung: dort weiter, wo man war
   const v = $('.view'), t = tab; if (t === 'ueben' || t === 'ich') { v.scrollTop = rolle[t] || 0; v.onscroll = () => (rolle[t] = v.scrollTop); }
 }
@@ -164,8 +165,10 @@ function bindStats() {
   $$('[data-st]').forEach((b) => (b.onclick = () => { const k = b.dataset.st; if (k === 'streak') return sheet(`<h2>${streak() ? `${plural(streak(), 'Übetag', 'Übetage')} in Serie` : alleTage() ? `Schon ${plural(alleTage(), 'Tag', 'Tage')} geübt` : 'Deine Übetage'}</h2><p class="cap">Schon eine Minute zählt. ${streak() && alleTage() > streak() ? `Insgesamt sind es schon ${alleTage()} Tage. ` : ''}Pausen sind in Ordnung: Tasten, Sterne und Punkte bleiben dir immer.</p><div class="week">${weekOf().map((q) => `<span class="${q.on ? 'on' : ''} ${q.today ? 'today' : ''}"><i>${q.on ? icon('check') : ''}</i>${q.t}</span>`).join('')}</div>`); tab = k; render(); }));
 }
 function checkQuests() { const qd = questsDone(); if (qd.length) { qd.forEach(([q]) => award(q)); setTimeout(() => toast(`Tagesaufgabe geschafft: ${qd[0][1]}`), 50); } }
+/** Nutzbare Breite ohne die Ränder neben Kamera-Insel und runden Ecken */
+const platz = () => { const c = getComputedStyle(app); return app.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
 function lernen() {
-  checkQuests(); const d = store.d, nx = nextLesson(), gone = breakDays(), W = Math.min(innerWidth, 900), mid = W / 2, aim = store.d.goal; let n = 0;
+  checkQuests(); const d = store.d, nx = nextLesson(), gone = breakDays(), W = platz(), mid = W / 2, aim = store.d.goal; let n = 0;
   const html = STAGES.map((st, si) => {
     const done = st.lessons.filter((l) => d.lessons[l.id]).length, passed = si < d.passed, cur = nx?.stage === si, half = Math.floor(st.lessons.length / 2), rows = [];
     st.lessons.forEach((l, k) => { if (k === half) rows.push({ gift: true }); rows.push({ l, i: n++ }); });
@@ -656,6 +659,7 @@ function settings() {
   sheet(`<h2>Einstellungen</h2><label class="f">Name<input id="nm" maxlength="24" value="${esc(store.d.name)}" autocomplete="off"></label>
     <label class="f">So hört die App dich<select id="in">${INPUTS.filter(([v]) => v !== 'midi' || s.input === v || navigator.requestMIDIAccess).map(([v, t]) => `<option value="${v}" ${s.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     ${s.input === 'touch' ? '' : `<div class="f geraet"><span>Dein Instrument<small>${instrument() || 'Noch nicht eingerichtet'}</small></span><button class="btn ghost" id="li">Einrichten</button></div>`}
+    ${s.input === 'mic' ? `<div class="f geraet"><span>Klang<small>${input.eingemessen() ? 'Eingemessen. Neu messen, wenn du den Klang oder den Platz wechselst' : 'Noch nicht eingemessen'}</small></span><button class="btn ghost" id="em">Einmessen</button></div><div class="f geraet"><span>Etwas wird überhört?<small>Kurze Aufnahme machen und verschicken</small></span><button class="btn ghost" id="mb">Bericht</button></div>` : ''}
     <label class="f">Tagesziel<select id="go">${[5, 10, 15, 20, 30].map((v) => `<option ${v === s.goal ? 'selected' : ''} value="${v}">${v} Minuten</option>`).join('')}</select></label>
     <label class="f">Notennamen anzeigen<select id="na">${[['auto', 'Passend zur Lektion'], ['on', 'Immer'], ['off', 'Nie']].map(([v, t]) => `<option value="${v}" ${v === s.names ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="f">Ansicht bei Liedern<select id="vw">${[['help', 'Noten und fallende Töne'], ['sheet', 'Nur Noten, wie auf Papier']].map(([v, t]) => `<option value="${v}" ${v === s.view ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -670,6 +674,7 @@ function settings() {
     q('#nm').onchange = (e) => { store.d.name = e.target.value.trim(); store.save(); };
     q('#in').onchange = (e) => { s.input = e.target.value; store.save(); input.stopMic(); if (s.input === 'mic') { close(); micTest(render); } };
     const li = q('#li'); if (li) li.onclick = () => { close(); activity((root) => einrichten(root.parentElement, () => { erledigt(); render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles bleibt, wie es war.'); }, render)); };
+    const em = q('#em'); if (em) em.onclick = () => { close(); activity((root) => einmessen(root.parentElement, (ok) => { if (ok) erledigt(); render(); if (ok) toast('Eingemessen. Ich höre dich jetzt genauer.'); }, render)); }; const mb = q('#mb'); if (mb) mb.onclick = () => { close(); activity((root) => bericht(root.parentElement, render)); };
     q('#go').onchange = (e) => { s.goal = +e.target.value; store.save(); }; q('#vw').onchange = (e) => { s.view = e.target.value; store.save(); }; q('#na').onchange = (e) => { s.names = e.target.value; store.save(); };
     d.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { s[c.dataset.c] = c.checked; store.save(); }));
     q('#ex').onclick = backup; store.before().then((b) => { const x = q('#bf'); if (!b || !x) return; x.hidden = false; x.onclick = () => { const p = store.peek(JSON.stringify(b)); askLoad('Früheren Stand zurückholen?', p.neu, p.alt, 'Der jetzige Stand wird dafür aufgehoben. Du kannst also wieder zurück.', async () => { try { await einspielen(b); close(); theme(); render(); toast('Früherer Stand ist zurück.'); } catch { toast('Der Speicher ist voll. Es hat sich nichts geändert.'); } }); }; }); q('#pt').onclick = () => { close(); placement(); };
@@ -751,18 +756,18 @@ function placement() {
     end();
   });
 }
-/** Wer vor der Keyboard-Erkennung angefangen hat, richtet das einmal nach. Fortschritt bleibt. einr: 1 erledigt, sonst zählt es, wie oft verschoben wurde, nach dem dritten Mal ist Ruhe */
+/** Wer vor der Keyboard-Erkennung oder dem Einmessen angefangen hat, holt das einmal nach. Fortschritt bleibt. einr: 2 erledigt, 1 Größe bekannt, aber noch nicht eingemessen, sonst zählt es, wie oft verschoben wurde, nach dem dritten Mal ist Ruhe */
 function nachholen() {
-  const s = store.d.settings; if (s.einr > 0 || s.einr < -2 || links() || s.einrTag === dayKey()) return false;
-  leave(); app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="txt big mid">${toni('froh', 'hop')}<h1>Neu: Ich lerne dein Klavier kennen</h1><p>Ich finde heraus, wie viele Tasten du hast, und wir testen, wie gut ich dich höre. Dann weiß ich, welche Lieder bei dir passen.</p><p>Dauert etwa eine Minute. Dein Fortschritt bleibt genau so, wie er ist.</p></div><div class="foot col"><button class="btn" data-ja>Los geht’s</button><button class="link" data-spaeter>Heute nicht</button></div></div>`;
-  $('[data-ja]').onclick = () => { audio(); pickInput(() => { erledigt(); tab = 'lernen'; render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles eingerichtet.'); }, () => nachholen() || render()); };
-  $('[data-spaeter]').onclick = () => { s.einr--; s.einrTag = dayKey(); store.save(); render(); weekRecap(); }; return true;
+  const s = store.d.settings, kennt = s.einr === 1 || links() > 0; if (s.einr > 1 || s.einr < -2 || s.einrTag === dayKey() || (kennt && (s.input !== 'mic' || input.eingemessen()))) return false;
+  leave(); app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="txt big mid">${toni('froh', 'hop')}<h1>Neu: Ich lerne dein Klavier kennen</h1><p>${kennt ? 'Mein Ohr ist neu. Spiel mir einmal alle weißen Tasten vor, dann höre ich dich viel genauer, auch wenn zwei Töne zusammen klingen.' : 'Ich finde heraus, wie viele Tasten du hast und wie sie klingen. Dann höre ich dich genauer und weiß, welche Lieder bei dir passen.'}</p><p>Dauert etwa eine Minute. Dein Fortschritt bleibt genau so, wie er ist.</p></div><div class="foot col"><button class="btn" data-ja>Los geht’s</button><button class="link" data-spaeter>Heute nicht</button></div></div>`;
+  $('[data-ja]').onclick = () => { audio(); const fin = () => { erledigt(); tab = 'lernen'; render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles eingerichtet.'); }, zur = () => nachholen() || render(); kennt ? einmessen(app, fin, zur) : pickInput(fin, zur); };
+  $('[data-spaeter]').onclick = () => { s.einr = Math.min(0, s.einr) - 1; s.einrTag = dayKey(); store.save(); render(); weekRecap(); }; return true;
 }
-const erledigt = () => { store.d.settings.einr = 1; store.save(); }, auf = () => nachholen() || (render(), weekRecap());
+const erledigt = () => { store.d.settings.einr = 2; store.save(); }, auf = () => nachholen() || (render(), weekRecap());
 function pickInput(nach = () => { erledigt(); Object.keys(store.d.lessons).length ? begin() : pickLevel(); }, zurueck = pickHero) {
   app.innerHTML = `<div class="screen wel"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Wie spielst du?</h1><p>Das kannst du später jederzeit ändern.</p></div><div class="opts">${INPUTS.filter(([v]) => v !== 'midi' || navigator.requestMIDIAccess).map(([v, t, s]) => `<button data-v="${v}"><strong>${t}</strong><small>${s}</small></button>`).join('')}</div></div>`;
   $('[data-back]').onclick = zurueck;
-  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const fin = () => einrichten(app, nach, () => pickInput(nach, zurueck)); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
+  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const zur = () => pickInput(nach, zurueck), fin = () => einrichten(app, () => (store.d.settings.input === 'mic' ? einmessen(app, nach, zur) : nach()), zur); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
 }
 async function micTest(done) {
   app.className = 'full'; app.innerHTML = `<div class="screen wel mt"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Hörprobe</h1><p>Leg das Handy nah ans Keyboard und erlaube gleich das Mikrofon. Der Ton bleibt auf deinem Gerät.</p></div><div class="keysbox" hidden></div><div class="meter" hidden><i></i></div><strong class="heard"></strong><p class="fb" aria-live="polite"></p><div class="foot col"><button class="btn" data-g>Mikrofon einschalten</button><button class="link" data-s>Ohne Mikrofon weiter</button></div></div>`;
@@ -775,10 +780,7 @@ async function micTest(done) {
     const nudge = () => { clearTimeout(late); late = setTimeout(() => { if (fb.isConnected && n < 3) { fb.textContent = 'Ich höre dich noch nicht gut. Dreh das Keyboard lauter oder leg das Handy näher heran.'; nudge(); } }, 8000); };
     let n = 0; const bar = $('.meter i'), h = $('.heard');
     off = input.onHeard(({ midi: m, level }) => { if (!bar.isConnected) return off(); bar.style.width = Math.min(100, Math.sqrt(level) * 220) + '%'; if (m != null) h.textContent = nameOf(m); });
-    const ask = () => input.expect([60], { hit: () => { if (++n < 3) { fb.textContent = `Gehört. Noch ${3 - n}-mal.`; nudge(); return ask(); } clearTimeout(late); chime(); const tn = store.d.settings.tune; fb.textContent = 'Perfekt, ich höre dich gut.' + (Math.abs(tn) > 11 ? ` Dein Klavier ist etwas zu ${tn < 0 ? 'tief' : 'hoch'} gestimmt. Ich habe mich darauf eingestellt.` : ''); const satz = fb.textContent; $('[data-s]').textContent = 'Überspringen'; $('[data-s]').onclick = () => fertig(satz); griff(satz); }, wrong: (m) => (fb.textContent = `Das war ${nameOf(m)}. Such das C.`) });
-    // Danach ein echter Griff: Hier zeigt sich, wie gut genau dieses Mikrofon mehrere Töne auseinanderhält
-    const fertig = (satz) => { clearTimeout(late); off(); input.clear(); $('.txt h1').textContent = 'Fertig'; $('.txt p').textContent = 'Jedes Mikrofon hört ein bisschen anders. Einzelne Töne klappen sehr sicher, in Akkorden kann mal einer durchrutschen oder überhört werden. Mit einem Kabel zum Keyboard passiert das nicht.'; $('.keysbox').hidden = true; $('.meter').hidden = true; h.textContent = ''; fb.textContent = satz; const b = Object.assign(document.createElement('button'), { className: 'btn', textContent: 'Los geht’s' }); b.onclick = () => done(); $('.foot').prepend(b); $('[data-s]').remove(); };
-    const griff = (satz) => { $('.txt p').textContent = 'Jetzt drei Tasten zusammen: C, E und G. Drück alle drei gleich fest.'; $('.keysbox').innerHTML = ''; const K = new Keys($('.keysbox'), 53, 71, { names: false, play: false }); [60, 64, 67].forEach((m) => K.mark(m, 'mark', nameOf(m))); let r = 0; const hilf = () => { clearTimeout(late); late = setTimeout(() => { if (!fb.isConnected) return; fb.textContent = 'Klappt es nicht? Leg das Handy näher an die Lautsprecher vom Keyboard oder geh auf Überspringen.'; }, 12000); }; hilf(); const frag = () => input.expect([60, 64, 67], { hit: () => { if (++r < 2) { fb.textContent = 'Gehört. Noch einmal.'; hilf(); return setTimeout(frag, 350); } chime(); fertig(`${satz} Auch drei Töne zusammen.`); }, missing: (m) => { hilf(); fb.textContent = `Das ${nameOf(m)} höre ich nicht. Alle zusammen, das ${nameOf(m)} etwas fester.`; }, wrong: (m) => { hilf(); fb.textContent = `Da war ein ${nameOf(m)} dabei. Es sind C, E und G.`; } }); setTimeout(frag, 500); };
+    const ask = () => input.expect([60], { hit: () => { if (++n < 3) { fb.textContent = `Gehört. Noch ${3 - n}-mal.`; nudge(); return ask(); } clearTimeout(late); chime(); const tn = store.d.settings.tune; fb.textContent = 'Perfekt, ich höre dich gut.' + (Math.abs(tn) > 11 ? ` Dein Klavier ist etwas zu ${tn < 0 ? 'tief' : 'hoch'} gestimmt. Ich habe mich darauf eingestellt.` : ''); $('[data-s]').hidden = true; late = setTimeout(() => { if (weg || !fb.isConnected) return; off(); input.clear(); done(); }, 1300); }, wrong: (m) => (fb.textContent = `Das war ${nameOf(m)}. Such das C.`) });
     ask(); nudge();
   };
 }
@@ -793,6 +795,9 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.
 document.addEventListener('gesturestart', (e) => app.classList.contains('full') && e.preventDefault());
 store.full = () => toast('Der Speicher ist voll. Lösch ein eigenes Stück oder eine Aufnahme, sonst geht neuer Fortschritt verloren.');
 // Zurück aus Sperre, Anruf oder einer anderen App
+input.onNoise = () => toast('Im Hintergrund ist es ziemlich laut. Leg das Handy näher ans Klavier, dann höre ich dich besser.');
+// Der Lernpfad ist für eine Breite gezeichnet: nach dem Drehen neu
+let breit = platz(), dreh; addEventListener('resize', () => { clearTimeout(dreh); dreh = setTimeout(() => { if (platz() === breit) return; breit = platz(); if ($('.trail') && !document.querySelector('dialog[open]')) render(); }, 120); });
 let shown = dayKey();
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return;
