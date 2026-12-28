@@ -183,8 +183,8 @@ export function story(root, done, { heft = 'anfang', end = 'Auf geht’s', rueck
   onLeave(quit); document.addEventListener('visibilitychange', ruht);
   const go = (k, zurueck = false) => {
     if (over || !root.isConnected || k >= flat.length) return; const [a, b, x] = flat[k]; i = k; clearTimeout(timer); if (vor.length) q('header strong').textContent = a < vor.length ? 'Was bisher geschah' : t; q('.mitmach')?.remove(); q('.comic').classList.remove('mit'); ohr?.(); ohr = null; if (x.mus || zurueck) stopAll();
-    // Das neue Bild schiebt sich über das alte, beim Zurückblättern andersherum
-    if (a !== shown) { const S = q('.seite'), alt = S.firstElementChild; [...S.children].slice(1).forEach((e) => e.remove()); S.insertAdjacentHTML('afterbegin', page(s[a].p, 620, s[a].kopf || '')); if (alt) { alt.classList.add('raus'); S.classList.toggle('rw', zurueck); S.firstElementChild.classList.add('rein'); setTimeout(() => alt.remove(), 620); } shown = a; if (zurueck) for (let n = 0; n < b; n++) q(`[data-p="${n}"]`).classList.add('an'); }
+    // Harter Schnitt: Das alte Bild ist weg, das neue sofort ganz da. Nie zwei Bilder zugleich
+    if (a !== shown) { q('.seite').innerHTML = page(s[a].p, 620, s[a].kopf || ''); shown = a; if (zurueck) for (let n = 0; n < b; n++) q(`[data-p="${n}"]`).classList.add('an'); }
     if (zurueck) q('.heft').querySelectorAll('.pnl').forEach((p) => +p.dataset.p > b && p.classList.remove('an'));
     q(`[data-p="${b}"]`).classList.add('an'); q('.sr').textContent = x.alt; const t0 = now() + .12; (MUS[x.mus] || []).forEach(([m, w, d, v]) => playNote(m, { t: t0 + w, dur: d, vel: v })); if (store.d.settings.vorlesen) speak(x.alt);
     const z = k === flat.length - 1; q('.cfuss .btn').hidden = !z; q('.cfuss small').hidden = z; q('.skipf').hidden = z; q('.zur').hidden = !k; if (mit && a === 2 && !zurueck) return stimmEin(k); if (!z) timer = setTimeout(() => go(k + 1), x.ms < 1000 && !store.d.settings.vorlesen ? x.ms : Math.max(x.ms || 0, (x.ms ? 1200 : 2600) + x.alt.length * (store.d.settings.vorlesen ? 95 : x.ms ? 40 : 65)));

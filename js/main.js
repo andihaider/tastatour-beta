@@ -669,7 +669,7 @@ function settings() {
     q('#ok').onclick = close; q('#ba').onchange = (e) => { s.band = e.target.value; store.save(); }; q('#sy').onchange = (e) => { s.symbols = e.target.value; store.save(); theme(); };
     q('#nm').onchange = (e) => { store.d.name = e.target.value.trim(); store.save(); };
     q('#in').onchange = (e) => { s.input = e.target.value; store.save(); input.stopMic(); if (s.input === 'mic') { close(); micTest(render); } };
-    const li = q('#li'); if (li) li.onclick = () => { close(); activity((root) => einrichten(root.parentElement, () => { render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles bleibt, wie es war.'); }, render)); };
+    const li = q('#li'); if (li) li.onclick = () => { close(); activity((root) => einrichten(root.parentElement, () => { erledigt(); render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles bleibt, wie es war.'); }, render)); };
     q('#go').onchange = (e) => { s.goal = +e.target.value; store.save(); }; q('#vw').onchange = (e) => { s.view = e.target.value; store.save(); }; q('#na').onchange = (e) => { s.names = e.target.value; store.save(); };
     d.querySelectorAll('[data-c]').forEach((c) => (c.onchange = () => { s[c.dataset.c] = c.checked; store.save(); }));
     q('#ex').onclick = backup; store.before().then((b) => { const x = q('#bf'); if (!b || !x) return; x.hidden = false; x.onclick = () => { const p = store.peek(JSON.stringify(b)); askLoad('Früheren Stand zurückholen?', p.neu, p.alt, 'Der jetzige Stand wird dafür aufgehoben. Du kannst also wieder zurück.', async () => { try { await einspielen(b); close(); theme(); render(); toast('Früherer Stand ist zurück.'); } catch { toast('Der Speicher ist voll. Es hat sich nichts geändert.'); } }); }; }); q('#pt').onclick = () => { close(); placement(); };
@@ -693,7 +693,7 @@ function askLoad(title, neu, alt, text, go) {
 }
 // ——— Wer spielt? Jeder auf diesem Gerät hat einen eigenen Fortschritt
 async function who(back) {
-  const l = await store.players(), T = (p) => toneOf(THEMES.find((t) => t[0] === p.theme) || THEMES[0], lookOf(p.look))[3], go = async (id) => { if (id === store.me) { store.choose(); theme(); render(); if (!back) weekRecap(); return; } try { await store.play(id); } catch { toast('Der Speicher ist voll. Ein weiterer Spieler passt gerade nicht hinein.'); } };
+  const l = await store.players(), T = (p) => toneOf(THEMES.find((t) => t[0] === p.theme) || THEMES[0], lookOf(p.look))[3], go = async (id) => { if (id === store.me) { store.choose(); theme(); back ? render() : auf(); return; } try { await store.play(id); } catch { toast('Der Speicher ist voll. Ein weiterer Spieler passt gerade nicht hinein.'); } };
   shell(''); app.className = 'full'; app.innerHTML = `<div class="screen players"><header class="top">${back ? `<button class="ic" data-back aria-label="Zurück">${icon('back')}</button>` : ''}</header><div class="txt"><h1>Wer spielt?</h1><p>${l.length > 1 ? 'Jeder hat seinen eigenen Lernweg.' : 'Leg für jeden, der hier mitlernt, einen eigenen Spieler an. Lernweg, Lieder und Punkte bleiben getrennt.'}</p></div>
     <div class="team">${l.map((p, i) => `<button data-p="${esc(p.id)}"><i style="background:${T(p)}">${toni('froh', '', heldOf(p.held, p.look))}</i><strong>${p.name ? esc(p.name) : `Spieler ${i + 1}`}</strong><small>Level ${levelFor(p.xp)}</small></button>`).join('')}${l.length < 8 ? `<button data-new><i class="add">${icon('plus')}</i><strong>Neu</strong><small>Spieler anlegen</small></button>` : ''}</div></div>`;
   if (back) $('[data-back]').onclick = render; $$('[data-p]').forEach((b) => (b.onclick = () => go(b.dataset.p))); const n = $('[data-new]'); if (n) n.onclick = () => go();
@@ -715,7 +715,7 @@ function begin(first) { keep(); tab = 'lernen'; first ? activity((root) => story
 function pickLevel() {
   app.innerHTML = `<div class="screen wel"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt">${toni('froh', 'hop')}<h1>Kannst du schon was?</h1><p>Dann musst du nicht bei null anfangen.</p></div><div class="opts"><button data-l="0"><strong>Ich fange ganz neu an</strong><small>Wir starten bei der ersten Taste</small></button><button data-l="1"><strong>Ich kann schon etwas</strong><small>Ein kurzer Test findet deine Stufe</small></button></div>${'speechSynthesis' in window ? `<button class="tip vor" data-vor aria-pressed="${!!store.d.settings.vorlesen}"><strong>${store.d.settings.vorlesen ? 'Ich lese dir vor' : 'Soll ich dir vorlesen?'}</strong>${store.d.settings.vorlesen ? 'Comic und Erklärungen. Noch mal tippen, dann bin ich still' : 'Praktisch, wenn du noch nicht so gern liest'}</button>` : ''}</div>`;
   const vo = $('[data-vor]'); if (vo) vo.onclick = () => { const s = store.d.settings; s.vorlesen = !s.vorlesen; store.save(); hush(); pickLevel(); if (s.vorlesen) speak('Gut, ich lese dir vor.'); };
-  $('[data-back]').onclick = pickInput; $('[data-l="0"]').onclick = () => begin(true); $('[data-l="1"]').onclick = () => { keep(); placement(); };
+  $('[data-back]').onclick = () => pickInput(); $('[data-l="0"]').onclick = () => begin(true); $('[data-l="1"]').onclick = () => { keep(); placement(); };
 }
 // Einstufung: von leicht nach schwer, bis etwas nicht mehr sitzt
 const CHECK = [
@@ -751,10 +751,18 @@ function placement() {
     end();
   });
 }
-function pickInput() {
+/** Wer vor der Keyboard-Erkennung angefangen hat, richtet das einmal nach. Fortschritt bleibt. einr: 1 erledigt, sonst zählt es, wie oft verschoben wurde, nach dem dritten Mal ist Ruhe */
+function nachholen() {
+  const s = store.d.settings; if (s.einr > 0 || s.einr < -2 || links() || s.einrTag === dayKey()) return false;
+  leave(); app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="txt big mid">${toni('froh', 'hop')}<h1>Neu: Ich lerne dein Klavier kennen</h1><p>Ich finde heraus, wie viele Tasten du hast, und wir testen, wie gut ich dich höre. Dann weiß ich, welche Lieder bei dir passen.</p><p>Dauert etwa eine Minute. Dein Fortschritt bleibt genau so, wie er ist.</p></div><div class="foot col"><button class="btn" data-ja>Los geht’s</button><button class="link" data-spaeter>Heute nicht</button></div></div>`;
+  $('[data-ja]').onclick = () => { audio(); pickInput(() => { erledigt(); tab = 'lernen'; render(); toast(instrument() ? `Gemerkt: ${instrument()}.` : 'Alles eingerichtet.'); }, () => nachholen() || render()); };
+  $('[data-spaeter]').onclick = () => { s.einr--; s.einrTag = dayKey(); store.save(); render(); weekRecap(); }; return true;
+}
+const erledigt = () => { store.d.settings.einr = 1; store.save(); }, auf = () => nachholen() || (render(), weekRecap());
+function pickInput(nach = () => { erledigt(); Object.keys(store.d.lessons).length ? begin() : pickLevel(); }, zurueck = pickHero) {
   app.innerHTML = `<div class="screen wel"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Wie spielst du?</h1><p>Das kannst du später jederzeit ändern.</p></div><div class="opts">${INPUTS.filter(([v]) => v !== 'midi' || navigator.requestMIDIAccess).map(([v, t, s]) => `<button data-v="${v}"><strong>${t}</strong><small>${s}</small></button>`).join('')}</div></div>`;
-  $('[data-back]').onclick = pickHero;
-  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const fin = () => einrichten(app, () => (Object.keys(store.d.lessons).length ? begin() : pickLevel()), pickInput); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
+  $('[data-back]').onclick = zurueck;
+  $$('[data-v]').forEach((b) => (b.onclick = () => { store.d.settings.input = b.dataset.v; store.save(); const fin = () => einrichten(app, nach, () => pickInput(nach, zurueck)); b.dataset.v === 'mic' ? micTest(fin) : b.dataset.v === 'midi' ? input.startMidi().then((n) => { toast(n ? 'Keyboard verbunden.' : 'Noch kein Keyboard gefunden. Schließ es an, es wird automatisch erkannt.'); fin(); }).catch(() => toast('Dieser Browser kann kein MIDI. Nimm das Mikrofon.')) : fin(); }));
 }
 async function micTest(done) {
   app.className = 'full'; app.innerHTML = `<div class="screen wel mt"><header class="top"><button class="ic" data-back aria-label="Zurück">${icon('back')}</button></header><div class="txt"><h1>Hörprobe</h1><p>Leg das Handy nah ans Keyboard und erlaube gleich das Mikrofon. Der Ton bleibt auf deinem Gerät.</p></div><div class="keysbox" hidden></div><div class="meter" hidden><i></i></div><strong class="heard"></strong><p class="fb" aria-live="polite"></p><div class="foot col"><button class="btn" data-g>Mikrofon einschalten</button><button class="link" data-s>Ohne Mikrofon weiter</button></div></div>`;
@@ -833,7 +841,7 @@ store.other = () => {
   const b = Object.assign(document.createElement('button'), { className: 'again-mic two', textContent: 'Tastatour läuft in einem anderen Fenster. Tippen, um hier weiterzumachen.' }); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.body.append(b); b.onclick = () => location.reload();
 };
 theme(); const known = await store.rescue(); theme();
-if (known && store.many && !store.chosen) who(false); else if (known) { try { render(); weekRecap(); } catch (e) { console.error(e); trouble(); } } else welcome();
+if (known && store.many && !store.chosen) who(false); else if (known) { try { auf(); } catch (e) { console.error(e); trouble(); } } else welcome();
 /** Notausgang, falls der gespeicherte Stand die App zum Stolpern bringt */
 function trouble() {
   app.className = 'full'; app.innerHTML = `<div class="screen wel"><div class="txt">${toni('oh')}<h1>Da ist etwas verrutscht</h1><p>Dein Fortschritt lässt sich gerade nicht anzeigen. Er ist noch gespeichert. Lade die App neu oder nimm eine Sicherung.</p></div><div class="foot col"><button class="btn" data-re>Neu laden</button><button class="btn ghost" data-ex>Stand sichern</button><label class="link">Sicherung laden<input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>`;
