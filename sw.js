@@ -1,5 +1,5 @@
 // Offline-Betrieb: alles wird beim ersten Besuch gespeichert. Bei Änderungen VERSION erhöhen.
-const VERSION = 'tastatour-d5866a9035';
+const VERSION = 'tastatour-869b63d00d';
 // Das Hörmodell für Aufnahmen ist groß. Es kommt erst, wenn es gebraucht wird (js/hoeren.js), und bleibt über Updates hinweg
 const MODELL = 'modell-1';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

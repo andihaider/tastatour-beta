@@ -30,6 +30,8 @@ export function track(root) {
   return s;
 }
 function cheer(root, n) {
+  // Beim Spielen nach Noten bleibt der Blick frei. Die Zahl oben hüpft trotzdem
+  if (root.querySelector('.play:not(.result)')) return navigator.vibrate?.([20, 40, 20]);
   root.querySelector('.cheer')?.remove(); const c = document.createElement('div'); c.className = 'cheer'; c.innerHTML = `${toni('jubel')}<strong>${n} in Folge</strong>`; root.append(c); setTimeout(() => c.remove(), 1500); navigator.vibrate?.([20, 40, 20]);
 }
 

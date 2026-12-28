@@ -50,7 +50,7 @@ function gq(root, s) {
 // ——— Akkorde nach Symbol greifen. s.list = Symbole, s.n
 function chords(root, s) {
   const items = pickN(s.list, s.n).map((c) => ({ ms: voicing(c, 55).map((x) => x.midi), name: `${chordName(c)}: ${chordTones(c).map(nameP).join(', ')}`, c }));
-  return drill(root, { items, lo: 53, hi: 76, showAfter: 'late', sub: s.sub || 'Alle Töne zusammen, die Lage ist egal.', hintFor: (x, m) => { const t = chordTones(m.c), need = t.map(nameP), l = need.slice(0, -1).join(', ') + ' und ' + need[need.length - 1]; return t.some((y) => pcOf(y.midi) === pcOf(x)) ? `Du brauchst alle zusammen: ${l}.` : `Es gehört nicht dazu. Du brauchst ${l}.`; }, render: (c, m) => { c.innerHTML = `<strong class="sym">${symText(m.c)}</strong><small>${s.full ? chordName(m.c) : '&nbsp;'}</small>`; } });
+  return drill(root, { items, lo: 53, hi: 76, showAfter: 'late', sub: s.sub || (input.micOn() ? 'Alle Töne zusammen. Hör selbst mit: Das Mikrofon merkt nicht immer, wenn einer fehlt.' : 'Alle Töne zusammen, die Lage ist egal.'), hintFor: (x, m) => { const t = chordTones(m.c), need = t.map(nameP), l = need.slice(0, -1).join(', ') + ' und ' + need[need.length - 1]; return t.some((y) => pcOf(y.midi) === pcOf(x)) ? `Du brauchst alle zusammen: ${l}.` : `Es gehört nicht dazu. Du brauchst ${l}.`; }, render: (c, m) => { c.innerHTML = `<strong class="sym">${symText(m.c)}</strong><small>${s.full ? chordName(m.c) : '&nbsp;'}</small>`; } });
 }
 
 // ——— Nachspielen: kurze Melodie hören und wiederholen. s.notes = Vorrat, s.len, s.n
@@ -114,6 +114,8 @@ export function drawSheet(ctx, w, h, song, c = compile(song)) {
 }
 
 // ——— Improvisieren über eine Akkordfolge
+/** Freies Spiel in der Prüfung. Wann du spielst, ist egal: Es zählt, ob die Töne passen und ob du ab und zu auf einem Akkordton landest */
+export const freiWert = ({ n, good, ziel, takte }) => (n ? Math.max(0, Math.min(1, (good / n - .5) / .4)) * (.5 + .5 * Math.min(1, ziel / (takte / 2))) * Math.min(1, n / takte) : 0);
 function jam(root, s) {
   return new Promise((done) => {
     const scale = scaleTones(s.scale[0], s.scale[1]).map((p) => pcOf(midi(write(p)))), len = s.beats || 4, bpm = s.bpm || 84, ch = s.prog, mic = input.micOn();
@@ -121,19 +123,19 @@ function jam(root, s) {
     const q = (x) => root.querySelector(x), keys = new Keys(q('.keysbox'), 60, 84, { grow: true }), fb = q('.fb'), g = q('[data-g]');
     const paint = (c) => { keys.clear(); const t = chordTones(c).map((x) => pcOf(x.midi)); for (let m = keys.lo; m <= keys.hi; m++) { if (t.includes(pcOf(m)) || (s.plain && scale.includes(pcOf(m)))) keys.mark(m, 'mark'); else if (scale.includes(pcOf(m))) keys.mark(m, 'soft'); } };
     q('.now').textContent = s.plain ? '♪' : symText(ch[0]); q('.nx').textContent = s.plain ? '' : `dann ${symText(ch[1 % ch.length])}`; paint(ch[0]); fb.textContent = s.plain ? 'Alle farbigen Tasten passen.' : mic ? 'Nimm am besten Kopfhörer oder stell die Band leise.' : 'Kräftig gefärbt sind die Akkordtöne. Die blassen Tasten passen auch.';
-    let run = false, off, start, next, lastBar = -1, n = 0, good = 0, onChord = 0, cur = ch[0], quietBars = new Set(), bars = 0; const rounds = s.rounds || 3, total = ch.length * rounds;
+    let run = false, off, start, next, lastBar = -1, n = 0, good = 0, onChord = 0, cur = ch[0], quietBars = new Set(), ziel = new Set(), bars = 0; const rounds = s.rounds || 3, total = ch.length * rounds;
     const T = (b) => start + (b * 60) / bpm;
     // Stil aus der Lektion, sonst nach Tempo. Schwarze Tasten und ruhige Stücke bekommen die Ballade
     const groove = s.groove || (len === 3 ? 'walzer' : s.style === 'swing' ? 'swing' : s.style === 'blues' ? 'shuffle' : s.plain || bpm < 85 ? 'ballade' : 'pop');
     const band = (bar) => playBar(groove, [ch[bar % ch.length]], ch[(bar + 1) % ch.length], (b) => T(bar * len + b), { drums: true, bass: true, comp: true, same: same(ch.map((c) => [c]), bar) }, bar, bar === total - 1 || (ch.length > 2 && (bar + 1) % ch.length === 0));
     const stop = () => { run = false; off?.(); stopAll(); if (!root.isConnected) return; const part = n ? Math.round((good / n) * 100) : 0;
       fb.textContent = s.plain && n ? 'Das hast du gerade selbst erfunden.' : mic || !n ? 'Wie hat es sich angefühlt? Spiel noch eine Runde und probier etwas anderes.' : `${n} Töne, ${part} % aus der Tonleiter, ${Math.round((onChord / n) * 100)} % Akkordtöne. ${quietBars.size >= bars - 1 && bars > 3 ? 'Lass mal einen Takt Pause, das klingt sofort nach Musik.' : 'Schön mit Luft gespielt.'}`;
-      g.textContent = 'Weiter'; const leer = mic ? bars < total / 2 : n < 8; g.onclick = () => done({ score: null, jam: true, leer }); q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
+      g.textContent = 'Weiter'; const leer = mic ? bars < total / 2 : n < 8; const wert = s.wertung && !mic ? freiWert({ n, good, ziel: ziel.size, takte: total }) : null; g.onclick = () => done({ score: wert, jam: true, leer }); if (s.wertung) { fb.textContent = mic ? 'Über das Mikrofon höre ich auch die Band. Darum zählt hier nur, dass du mitgespielt hast.' : wert >= .75 ? 'Das war Musik. Frei und trotzdem passend.' : !n ? 'Diesmal war nichts zu hören.' : good / n < .8 ? 'Bleib auf den farbigen Tasten, dann passt fast alles.' : 'Trau dich öfter, und lande auf den kräftigen Tasten.'; return; } q('[data-q]').hidden = false; q('[data-q]').textContent = 'Noch eine Runde'; q('[data-q]').onclick = go; };
     const go = () => {
-      run = true; n = good = onChord = bars = 0; quietBars = new Set(); start = now() + .3 + (len * 60) / bpm; next = 0; lastBar = -1; q('[data-q]').hidden = true; g.textContent = 'Stopp'; g.onclick = stop; fb.textContent = 'Zähl mit …';
+      run = true; n = good = onChord = bars = 0; quietBars = new Set(); ziel = new Set(); start = now() + .3 + (len * 60) / bpm; next = 0; lastBar = -1; q('[data-q]').hidden = true; g.textContent = 'Stopp'; g.onclick = stop; fb.textContent = 'Zähl mit …';
       for (let k = -len; k < 0; k++) click(T(k), k === -len);
       onLeave(() => { run = false; off?.(); }); const hide = () => { if (document.hidden && run) stop(); if (!run) document.removeEventListener('visibilitychange', hide); }; document.addEventListener('visibilitychange', hide);
-      off?.(); off = input.onHeard(({ midi: m, src, down }) => { if (!run || src === 'mic' || !down) return; n++; if (scale.includes(pcOf(m)) || chordTones(cur).some((x) => pcOf(x.midi) === pcOf(m))) good++; if (chordTones(cur).some((x) => pcOf(x.midi) === pcOf(m))) onChord++; quietBars.add(lastBar); });
+      off?.(); off = input.onHeard(({ midi: m, src, down }) => { if (!run || src === 'mic' || !down) return; const akk = chordTones(cur).some((x) => pcOf(x.midi) === pcOf(m)), passt = akk || scale.includes(pcOf(m)); n++; if (passt) good++; if (akk) { onChord++; ziel.add(Math.max(0, lastBar)); } quietBars.add(lastBar); if (s.wertung) answer(root, passt, passt ? freiWert({ n, good, ziel: ziel.size, takte: total }) : null); });
       const loop = () => {
         if (!run) return; if (!root.isConnected) { run = false; off?.(); stopAll(); return; }
         const pos = ((now() - start) * bpm) / 60; while (next < total && T(next * len) < now() + .5) band(next++);

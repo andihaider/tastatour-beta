@@ -51,7 +51,8 @@ export class Player {
     const pref = store.d.settings.names;
     // Ansicht: help (Noten und fallende Töne), sheet (nur Noten), lead (Melodie und Akkordsymbole), blind (auswendig)
     this.view = o.view || 'help'; this.paper = this.view !== 'help' && this.mode !== 'listen'; this.row = 0;
-    const mh = o.song.r ? 'r' : 'l'; this.text = store.d.settings.text !== false && (this.hands === 'b' || this.hands === mh || this.view === 'lead') ? textOf(this.c, o.song.id) : null;
+    // Wer noch ganz am Anfang steht, sieht den Liedtext erst beim zweiten Mal. Sonst ist es zu viel auf einmal
+    const mh = o.song.r ? 'r' : 'l'; this.text = store.d.settings.text !== false && (this.hands === 'b' || this.hands === mh || this.view === 'lead') && (this.mode === 'listen' || store.d.passed > 2 || store.d.songs[o.song.id]) ? textOf(this.c, o.song.id) : null;
     this.names = this.paper ? false : pref === 'on' ? true : pref === 'off' ? false : o.names !== false;
     this.events = eventsOf(this.c, this.hands, this.from, this.to);
     this.notes = this.c.notes.filter((n) => n.bar >= this.from && n.bar <= this.to);
@@ -240,7 +241,7 @@ export class Player {
     this.fine ??= Math.min(...this.notes.map((n) => n.dur)) < .3 ? 1.5 : 1; const px = Math.max(Math.max(46, Math.min(76, sp * 5.6)) * this.fine, this.text ? textRoom(this.text, Math.max(13, sp * 1.45)) : 0), x0 = headWidth(sp, this.song.key) + 38;
     s.ctx.fillStyle = veil(.42); s.ctx.beginPath(); s.ctx.roundRect(x0 - 15, 4, 30, s.h - 8, 15); s.ctx.fill();
     const col = (n) => ({ ok: COL.ok, miss: COL.miss }[this.state.get(n.head || n)]);
-    drawScore(s.ctx, s.w, s.h, this.c, { hands: this.hands, names: this.names, pos: this.pos, px, x0, state: col, key: this.song.key, from: this.from, to: this.to, text: this.text, at: this.pos });
+    drawScore(s.ctx, s.w, s.h, this.c, { hands: this.hands, names: this.names, fingers: !this.names, pos: this.pos, px, x0, state: col, key: this.song.key, from: this.from, to: this.to, text: this.text, at: this.pos });
     // fallende Töne
     const { ctx, w, h } = fit(this.el.lane), v = Math.max(44, Math.min(92, h / 4)); if (!w || !h) return;
     const g = (m) => this.keys.geo(m);

@@ -10,6 +10,8 @@ export const QUICK = [
   Z(3, 'punkt', 'huepfburg', 'Die Hüpfburg', 'Lange Noten springen hoch, kurze landen schnell. Spiel, als hättest du Federn unter den Fingern.', 'kurz'),
   Z(7, 'skala', 'bergauf', 'Der Bergkönig schleicht', 'Eine Melodie wie aus einem Zeichentrickfilm. Spiel sie erst ganz leise, dann immer lauter.', 'kurz'),
   Z(4, 'abstand', 'schicksal', 'Ta-ta-ta-taaa', 'Vier Töne, die auf der ganzen Welt jeder erkennt. Rechts ruft, links antwortet. Das kleine Zeichen am Anfang heißt: kurz warten, dann los.', 'zwei'),
+  // Freiwillig und winzig: zum ersten Mal klingen beide Hände gleichzeitig. Pflicht wird es erst in Stufe 5
+  [3, 'odelinks', Object.assign(L('zusammen', 'Zum ersten Mal zusammen', I('Eine Hand wartet, eine läuft', 'Links drückst du einen Ton und lässt ihn einfach liegen. Rechts laufen dazu die fünf Töne, die du längst kennst. Nur auf der Eins kommen beide zusammen.', { k: 'grand' }), ...[['wait'], ['tempo', .75]].map(([mode, speed = 1]) => ({ t: 'play', mode, speed, hands: 'b', song: { id: 'seq', title: 'Zum ersten Mal zusammen', bpm: 72, posR: 'c4', posL: 'c3', r: 'c4 d4 e4 c4 | d4 e4 f4 d4 | e4 f4 g4 e4 | d4:2 c4:2', l: 'c3:4 | g3:4 | c3:4 | g3:2 c3:2' } }))), { quick: true })],
   Z(4, 'lage2', 'nachtwache', 'Der Nachtwächter', 'Alles schläft, nur deine linke Hand dreht noch eine Runde.', 'links'),
   Z(5, 'ganzhalb', 'zuzweit', 'Zu zweit', 'Beide Hände, ein ruhiges Stück. Einfach spielen.', 'gross'),
   Z(6, 'quinten', 'aufbruch', 'Aufbruch', 'Klingt groß, ist aber leicht: Links wechseln sich nur zwei Finger ab.', 'gross'),

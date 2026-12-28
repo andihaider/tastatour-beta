@@ -165,21 +165,29 @@ export const heftNach = (si) => ({ 3: 4, 7: 8, 11: 12, 12: 13, 15: 'ende' })[si]
 /** Alles, was schon freigespielt ist, zum Nachlesen: [Schlüssel, Titel] */
 export const regal = (passed) => [['anfang', 0], [4, 4], [8, 8], [12, 12], [13, 13], [15, 15], ['ende', 16]].map(([k, n], i) => [k, HEFTE[k]().t, i + 1, n === 15 ? !!store.d.hefte?.[15] : passed >= n, n]);
 /** Liest ein Heft vor: Bild für Bild, Tippen blättert. done läuft einmal, am Ende oder beim Überspringen */
-export function story(root, done, { heft = 'anfang', end = 'Auf geht’s' } = {}) {
-  const { t, s } = HEFTE[heft](), flat = s.flatMap((pg, a) => pg.p.map((x, b) => [a, b, x])); let i = -1, timer = 0, over = false, shown = -1; warm([48, 60, 64, 67, 72, 76, 79, 84]); (store.d.hefte ||= {})[heft] = 1; if (heft === 'anfang') store.d.story = true; store.save();
-  root.innerHTML = `<div class="comic"><header><strong>${t}</strong><button class="skipf">Überspringen</button></header><div class="seite"></div><p class="sr" aria-live="polite"></p><div class="cfuss"><button class="zur" aria-label="Ein Bild zurück" hidden>${icon('back')}</button><small>Tippen blättert weiter</small><button class="btn" hidden>${end}</button></div></div>`;
-  const q = (x) => root.querySelector(x), quit = () => { if (over) return; over = true; clearTimeout(timer); removeEventListener('keydown', taste); document.removeEventListener('visibilitychange', ruht); stopAll(); hush(); }, fin = () => { if (over) return; quit(); done(); };
+const RUECK = { 4: [['anfang', 9], ['anfang', 13]], 8: [['anfang', 13], [4, 1]], 12: [[4, 1], [8, 2], [8, 3]], 13: [[8, 3], [12, 1], [12, 3]], 15: [[12, 1], [13, 3], [13, 7]], ende: [[13, 7], [15, 0], [15, 4]] };
+/** Liegt das letzte Heft länger zurück, kommen zwei oder drei Bilder daraus noch einmal. Nur Gesehenes, nie etwas Neues */
+export const rueckblick = (heft, t = Date.now()) => (!RUECK[heft] || t - (store.d.heftAm || 0) < 4 * 864e5 ? [] : RUECK[heft].filter(([h]) => store.d.hefte?.[h] || (h === 'anfang' && store.d.story)).map(([h, i]) => { const pg = HEFTE[h]().s[i]; return { ...pg, p: pg.p.map((x) => ({ ...x, ms: 3400, mus: null })) }; }));
+export function story(root, done, { heft = 'anfang', end = 'Auf geht’s', rueck = false, mit = false } = {}) {
+  const H = HEFTE[heft](), t = H.t, vor = rueck ? rueckblick(heft) : [], s = [...vor, ...H.s], flat = s.flatMap((pg, a) => pg.p.map((x, b) => [a, b, x])); let i = -1, timer = 0, ohr = null, over = false, shown = -1; warm([48, 60, 64, 67, 72, 76, 79, 84]); (store.d.hefte ||= {})[heft] = 1; store.d.heftAm = Date.now(); if (heft === 'anfang') store.d.story = true; store.save();
+  root.innerHTML = `<div class="comic"><header><strong>${vor.length ? 'Was bisher geschah' : t}</strong><button class="skipf">Überspringen</button></header><div class="seite"></div><p class="sr" aria-live="polite"></p><div class="cfuss"><button class="zur" aria-label="Ein Bild zurück" hidden>${icon('back')}</button><small>Tippen blättert weiter</small><button class="btn" hidden>${end}</button></div></div>`;
+  const q = (x) => root.querySelector(x), quit = () => { if (over) return; over = true; ohr?.(); clearTimeout(timer); removeEventListener('keydown', taste); document.removeEventListener('visibilitychange', ruht); stopAll(); hush(); }, fin = () => { if (over) return; quit(); done(); };
   const taste = (e) => { if (e.target.closest?.('button') && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(i + 1); } else if (e.key === 'ArrowLeft' && i > 0) go(i - 1, true); };
   // Liegt die App im Hintergrund, wartet das Heft
   const ruht = () => { clearTimeout(timer); if (document.hidden) { stopAll(); hush(); } else if (!over && i < flat.length - 1) timer = setTimeout(() => go(i + 1), 2200); };
   onLeave(quit); document.addEventListener('visibilitychange', ruht);
   const go = (k, zurueck = false) => {
-    if (over || !root.isConnected || k >= flat.length) return; const [a, b, x] = flat[k]; i = k; clearTimeout(timer); if (x.mus || zurueck) stopAll();
+    if (over || !root.isConnected || k >= flat.length) return; const [a, b, x] = flat[k]; i = k; clearTimeout(timer); if (vor.length) q('header strong').textContent = a < vor.length ? 'Was bisher geschah' : t; q('.mitmach')?.remove(); q('.comic').classList.remove('mit'); ohr?.(); ohr = null; if (x.mus || zurueck) stopAll();
     // Das neue Bild schiebt sich über das alte, beim Zurückblättern andersherum
     if (a !== shown) { const S = q('.seite'), alt = S.firstElementChild; [...S.children].slice(1).forEach((e) => e.remove()); S.insertAdjacentHTML('afterbegin', page(s[a].p, 620, s[a].kopf || '')); if (alt) { alt.classList.add('raus'); S.classList.toggle('rw', zurueck); S.firstElementChild.classList.add('rein'); setTimeout(() => alt.remove(), 620); } shown = a; if (zurueck) for (let n = 0; n < b; n++) q(`[data-p="${n}"]`).classList.add('an'); }
     if (zurueck) q('.heft').querySelectorAll('.pnl').forEach((p) => +p.dataset.p > b && p.classList.remove('an'));
     q(`[data-p="${b}"]`).classList.add('an'); q('.sr').textContent = x.alt; const t0 = now() + .12; (MUS[x.mus] || []).forEach(([m, w, d, v]) => playNote(m, { t: t0 + w, dur: d, vel: v })); if (store.d.settings.vorlesen) speak(x.alt);
-    const z = k === flat.length - 1; q('.cfuss .btn').hidden = !z; q('.cfuss small').hidden = z; q('.skipf').hidden = z; q('.zur').hidden = !k; if (!z) timer = setTimeout(() => go(k + 1), x.ms < 1000 && !store.d.settings.vorlesen ? x.ms : Math.max(x.ms || 0, (x.ms ? 1200 : 2600) + x.alt.length * (store.d.settings.vorlesen ? 95 : x.ms ? 40 : 65)));
+    const z = k === flat.length - 1; q('.cfuss .btn').hidden = !z; q('.cfuss small').hidden = z; q('.skipf').hidden = z; q('.zur').hidden = !k; if (mit && a === 2 && !zurueck) return stimmEin(k); if (!z) timer = setTimeout(() => go(k + 1), x.ms < 1000 && !store.d.settings.vorlesen ? x.ms : Math.max(x.ms || 0, (x.ms ? 1200 : 2600) + x.alt.length * (store.d.settings.vorlesen ? 95 : x.ms ? 40 : 65)));
+  };
+  // Schon im dritten Bild spielt man selbst: ein Ton, irgendeiner. Wer nichts drückt, blättert einfach weiter
+  const stimmEin = (k) => {
+    q('.cfuss').insertAdjacentHTML('beforebegin', '<div class="mitmach"><p class="ruf">Stimm mit ein! Drück eine Taste.</p><div class="keysbox"></div></div>'); q('.comic').classList.add('mit'); new Keys(q('.mitmach .keysbox'), 60, 72, { names: false }); input.quiet(1.6); let an = false;
+    ohr = input.onHeard(({ down }) => { if (!down || an || over) return; an = true; q('.ruf').textContent = 'Schön! So klingt es mit dir.'; input.quiet(2); [60, 64, 67, 72].forEach((m, j) => playNote(m, { t: now() + .3 + j * .09, dur: 1.2, vel: .4 })); clearTimeout(timer); timer = setTimeout(() => go(k + 1), 2200); }); timer = setTimeout(() => go(k + 1), 20000);
   };
   q('.skipf').onclick = fin; q('.cfuss .btn').onclick = fin; q('.seite').onclick = () => go(i + 1); q('.zur').onclick = () => i > 0 && go(i - 1, true); addEventListener('keydown', taste); go(0);
 }
