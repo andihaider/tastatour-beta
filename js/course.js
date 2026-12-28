@@ -3,6 +3,7 @@
 // ear (hören), play (Lied oder Tonfolge spielen; mode wait = in Ruhe, tempo = im Takt)
 import { EXTRA, EXAMS, MORE } from './course2.js';
 import { QUICK } from './course4.js';
+import { TECHNIK } from './haltung.js';
 import { EXTRA3, TIPS } from './course3.js';
 const C5 = ['c4', 'd4', 'e4', 'f4', 'g4'];
 const L5 = ['c3', 'd3', 'e3', 'f3', 'g3'];
@@ -281,7 +282,7 @@ export const STAGES = [
 
 // Ergänzungen einsortieren, Prüfungen anhängen, Stufen 9 bis 16 dazu
 STAGES.push(...MORE);
-for (const [si, after, l] of [...EXTRA, ...EXTRA3, ...QUICK]) { const ls = STAGES[si].lessons, i = ls.findIndex((x) => x.id === after); if (i < 0 && after) throw new Error(`${l.id}: ${after} fehlt in Stufe ${si + 1}`); ls.splice(i + 1, 0, l); }
+for (const [si, after, l] of [...EXTRA, ...EXTRA3, ...QUICK, ...TECHNIK.map(([a, b, l]) => [a, b, Object.assign(l, { quick: true })])]) { const ls = STAGES[si].lessons, i = ls.findIndex((x) => x.id === after); if (i < 0 && after) throw new Error(`${l.id}: ${after} fehlt in Stufe ${si + 1}`); ls.splice(i + 1, 0, l); }
 // Später eingefügt: Diese Lektionen sperren nichts, was jemand vorher schon erreicht hatte
 const LATER = new Set('langstueck wellen flimmern zweilieder halten stampfen liegen laufbass bossa funk quinten zeit docken schichten'.split(' ')); for (const s of STAGES) for (const l of s.lessons) if (l.quick || LATER.has(l.id)) l.later = true;
 EXAMS.forEach((e, i) => STAGES[i].lessons.push(e));

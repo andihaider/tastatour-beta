@@ -8,6 +8,7 @@ import { now, playNote, click, stopAll, chime, warm } from './audio.js';
 import { store, dayKey, rateNote, strength, bump } from './store.js';
 import { playBar, same } from './band.js';
 import { pedalStep } from './pedal.js';
+import { bewegung, bildwahl } from './haltung.js';
 import { addTake } from './concert.js';
 import { icon, esc, onLeave } from './ui.js';
 import { buddy, moodOf, drill, practise, shuffle, pickN, intro } from './steps.js';
@@ -216,4 +217,4 @@ function jagd(root, s) {
     loop();
   });
 }
-export const more = { pedal: pedalStep, jagd, gq, chords, echo, sight, jam, record, todo, transp };
+export const more = { bewegung, bildwahl, pedal: pedalStep, jagd, gq, chords, echo, sight, jam, record, todo, transp };

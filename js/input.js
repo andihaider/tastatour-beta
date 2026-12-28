@@ -82,7 +82,7 @@ export const input = {
   onPedal(fn) { feet.add(fn); return () => feet.delete(fn); },
   quiet(sec) { quietUntil = Math.max(quietUntil, now() + sec); },
 
-  /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi) }. keep: ein falscher Ton verwirft den Griff nicht (zwei Leute) */
+  /** Auf Töne warten. cb: { hit(t), wrong(midi), part(midi), missing(midi): im Griff nicht gehört, nur Mikrofon }. keep: ein falscher Ton verwirft den Griff nicht (zwei Leute) */
   expect(midis, cb) {
     want = { midis, left: new Set(midis), ...cb }; this.turn++;
     if (listener) { listener.octaveFree = !store.d.settings.strict; listener.expect(midis); }
@@ -128,6 +128,7 @@ function tick() {
   if (r.hit && r.hit.off !== null) learn(r.hit.off);
   if (r.hit) { const w = want; want = null; w.hit(r.hit.t, 'mic'); }
   else if (r.wrong) want.wrong?.(r.wrong.midi, 'mic');
+  else if (r.missing !== null) want.missing?.(r.missing);
 }
 /** Verstimmte Klaviere: Liegen mehrere Töne gleich weit daneben, stellt sich die Erkennung darauf ein */
 function learn(off) {

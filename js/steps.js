@@ -12,6 +12,7 @@ import { store, rateNote, strength, bump, dayKey, daysAgo } from './store.js';
 import { icon, stars, esc, speak, hush, sheet } from './ui.js';
 import { more } from './train.js';
 import { szene } from './story.js';
+import { bild as haltungsbild } from './haltung.js';
 import { answer, praiseWord, toni, tiles, countUp, confetti, fanfare } from './fx.js';
 
 export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -43,6 +44,7 @@ export function picture(el, p) {
   if (p.k === 'comic') return (el.innerHTML = szene(p.art));
   if (p.k === 'hands') return (el.innerHTML = HANDS);
   if (p.k === 'hand') return handView(el, p);
+  if (p.k === 'haltung') return (el.innerHTML = haltungsbild(p.art, p.pose, p.label));
   if (p.k === 'ball') return (el.innerHTML = BALL);
   if (p.k === 'ear') return (el.innerHTML = `<svg viewBox="0 0 320 150" aria-hidden="true">${[14, 34, 62, 40, 78, 104, 70, 46, 88, 58, 30, 16].map((h, i) => `<rect x="${22 + i * 24}" y="${75 - h / 2}" width="13" height="${h}" rx="6.500" fill="${i % 4 === 1 ? '#ec9f6e' : i % 4 === 3 ? '#86b8de' : '#24352c'}"/>`).join('')}</svg>`);
   if (p.k === 'steps') return (el.innerHTML = `<ol class="way">${['Anhören', 'Ton für Ton', 'Langsam im Takt', 'Im echten Tempo'].map((t) => `<li>${t}</li>`).join('')}</ol>`);
@@ -116,7 +118,7 @@ export function drill(root, { title, items, lo, hi, render, showAfter, onItem, h
       const wait = render(card, m, title) || 0;
       if (showAfter === true) reveal(); else if (showAfter !== 'never') timer = setTimeout(() => { if (store.d.passed >= 2 || store.testing) clean = false; reveal(); }, 12000);
       const arm = () => !dead && input.expect(ms, {
-        part: (x) => keys.flash(x, 'ok', 700),
+        part: (x) => keys.flash(x, 'ok', 700), missing: (x) => { fb.textContent = `Das ${nameOf(x)} höre ich nicht. Alle zusammen, das ${nameOf(x)} etwas fester.`; },
         hit: () => {
           over = true; clearTimeout(timer); dots[i].className = clean ? 'ok' : 'half'; if (clean) right++; answer(root, clean || null, (i + 1) / items.length);
           card.classList.add('ok'); mood('jubel'); fb.textContent = clean ? praiseWord() + '.' : `Ja, das ist ${say}.`;

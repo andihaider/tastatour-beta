@@ -53,7 +53,10 @@ const OVER = [12, 19, 24, 28, 31, 36], LOW = 33, HIGH = 98, BINS = 860, ITER = 2
 // Klangfarben je Ton: dumpf, normal, hell und „Grundton fehlt“ (kleine Mikrofone hören Bässe kaum)
 const TIMBRE = [[1.5, 1], [.75, 1], [.3, 1], [.45, .15]];
 /** Schwellen, abgestimmt mit test/real.test.mjs */
-export const T = { wait: .085, frames: 2, keep: .85, weak: .16, extra: .5, extraLow: 1.1, lentLow: .8, harm: .5, old: .5, tell: 1.6, thump: 55, nov: .16, mono: .95, share: .06, shareLate: .1, shareOther: .16, floor: .03, ring: 1.6, softExtra: .4, rose: 1.15, near: 1.3, nearMin: .04 };
+export const T = { wait: .085, frames: 2, keep: .85, weak: .16, extra: .5, extraLow: 1.1, lentLow: .8, harm: .5, old: .5, tell: 1.6, thump: 55, nov: .16, mono: .95, share: .06, shareLate: .1, shareOther: .16, floor: .03, ring: 1.6, softExtra: .4, rose: 1.15, near: 1.3, nearMin: .04, miss: -.3, asks: 2, now: 1, shift: 1, lift: 420, liftMax: 8, liftBelow: 60, liftEx: 1.5, liftFrom: 0 };
+/** Gewichte für die Frage „Fehlt ein Ton im Griff?“, gelernt aus 15000 Griffen mit und ohne Fehler, acht Klängen und fünf nachgebauten Mikrofonen. Reihenfolge wie in _gap */
+const GAP = [-4.75, 2.17, -1.62, .89, -.07, -.39, -.38, -.4, .27, -.84, 1.22, -.16, -.21, -.43, -.26, .97, -.52, -.33, 2.08, .42, 1.47];
+const HARM = { 12: 2, 19: 3, 24: 4, 28: 5, 31: 6, 36: 8 }, ln = (x) => Math.log(Math.max(x, 1e-7)), clip = (x, a, b) => Math.max(a, Math.min(b, x));
 class Unmix {
   constructor(sr) {
     this.a0 = Math.round((75 * FFT_N) / sr); this.a1 = Math.min(BINS, Math.round((4700 * FFT_N) / sr));
@@ -133,7 +136,7 @@ export class NoteListener {
   expect(midis) {
     this.expected = [...midis];
     this.okFrames = 0; this.badFrames = 0;
-    this.trace = [];
+    this.trace = []; this.asked = 0; this.askT = -1;
   }
 
   process(buf, t) {
@@ -146,9 +149,9 @@ export class NoteListener {
     const gate = Math.max(0.0012, Math.min(this.noise * 2.2, 0.02));
     const loud = rms > gate;
     const onset = this._onset(buf, t, gate);
-    if (onset) { this.onsetT = t; this.okFrames = 0; this.badFrames = 0; }
+    if (onset) { this.onsetT = t; this.gapN = this.gapSum = this.gapAll = this.lackN = 0; this.okFrames = 0; this.badFrames = 0; }
 
-    const out = { rms, loud, onset, mono: null, hit: null, wrong: null };
+    const out = { rms, loud, onset, mono: null, hit: null, wrong: null, missing: null };
     if (!loud) { this.okFrames = 0; return out; }
 
     const mono = this._mono(buf);
@@ -187,13 +190,22 @@ export class NoteListener {
       let up = 0, all = 1e-9; for (let k = 12; k < BINS; k++) { up += Math.max(0, this.mag[k] - ref.s[k] * 1.05); all += ref.s[k]; }
       if (up / all < T.nov) { this.okFrames = 0; return out; }
       this.before = ref.s; this.held = null; const j = this._judge(exp);
-      this.okFrames = j.ok && j.ex < T.softExtra ? this.okFrames + 1 : 0;
+      this.okFrames = j.ok && j.ex < T.softExtra && !(exp.length > 1 && this.asked < T.asks && this._gap(exp.map((m) => m + j.o)).z > T.miss) ? this.okFrames + 1 : 0;
       return this.okFrames >= 2 ? take(t - 0.1) : out;
     }
     if (!freshOnset || sinceOnset < T.wait || sinceOnset > 0.6) return out;
-    const j = this._judge(exp, mono, sinceOnset);
+    let j = this._judge(exp, mono, sinceOnset), g = j.ok && exp.length > 1 ? this._gap(exp.map((m) => m + j.o)) : null;
+    // Kleine Mikrofone schneiden den Bass ab: Bleibt ein Griff zu schwach, noch einmal mit angehobenen Tiefen hinhören
+    if (!j.ok && exp.length > T.liftFrom && Math.min(...exp) < T.liftBelow && !(j.ex > T.liftEx)) this._lifted(() => { const k = this._judge(exp, mono, sinceOnset); if (k.ok) { j = k; g = this._gap(exp.map((m) => m + j.o)); } });
+    // Griffe: Klingt ein Ton nur als Oberton eines tieferen mit? Höchstens zweimal nachfragen, dann gilt der Griff
+    if (g && (this.askT === this.onsetT || this.asked < T.asks)) {
+      this.gapSum += g.z; this.gapAll++; const z = Math.max(g.z * T.now, this.gapSum / this.gapAll);
+      if (z > T.miss) { if (this.askT !== this.onsetT) { this.askT = this.onsetT; this.asked++; } this.okFrames = 0; if (++this.gapN === 6) out.missing = exp[g.i]; return out; }
+    }
     this.okFrames = j.ok ? this.okFrames + 1 : 0;
     if (this.okFrames >= T.frames) return take(sinceOnset < 0.35 ? this.onsetT : t - 0.06);
+    // Ein Ton des Griffs ist gar nicht zu hören, und nichts Falsches klingt: sagen, welcher
+    if (exp.length > 1 && !j.ok && !j.extra && j.lack >= 0 && sinceOnset > .2 && this.lackN >= 0) { this.lackN = j.lack === this.lackI ? this.lackN + 1 : 1; this.lackI = j.lack; if (this.lackN === 5) { out.missing = exp[j.lack]; this.lackN = -1; } }
     // Falscher Ton: über mehrere Bilder derselbe, deutlich stärker als das Erwartete
     if (j.extra && this.onsetT > this.wrongOnset && sinceOnset > 0.1) {
       this.badFrames = j.extra === this.badMidi ? this.badFrames + 1 : 1; this.badMidi = j.extra;
@@ -220,6 +232,8 @@ export class NoteListener {
     let best = { ok: false };
     for (const o of this.octaveFree ? [0, 12, -12] : [0]) {
       const set = exp.map((m) => m + o), val = set.map(at), top = Math.max(...val);
+      // Klingt der Griff in seiner eigenen Lage stärker, wurde er nicht eine Oktave versetzt gespielt: Sonst ginge ein tiefes C allein als „C und E, eine Oktave höher“ durch
+      if (o && exp.length > 1 && exp.some((m) => !set.includes(m) && at(m) > top * T.shift && at(m) > old(m) * T.old)) continue;
       // Steckt ein Ton in den Obertönen eines tieferen aus demselben Griff, genügt es, dass er lauter wurde
       // … außer eine Nachbartaste klingt neu und stärker als er selbst: Dann war es ein Fehlgriff
       const beside = (i) => [-2, -1, 1, 2].some((k) => { const m = set[i] + k; return !set.some((e) => (m - e) % 12 === 0) && at(m) > Math.max(val[i] * T.near, top * T.nearMin) && this._real(d, m); });
@@ -234,10 +248,43 @@ export class NoteListener {
       // Der neue Ton muss einen echten Anteil am Gesamtklang haben, sonst ist es nur Nachhall
       const share = top / sum > (sure !== null && (sure - exp[0]) % 12 ? T.shareOther : since > .2 ? T.shareLate : T.share);
       const ok = share && low >= top * T.weak && extra <= top * T.extra && extra <= low * (lent ? T.lentLow : T.extraLow);
-      if (!o || ok) best = { ok, extra: !ok && extra > top * T.tell ? ex : 0, low: low / top, ex: extra / top, m: ex };
+      if (!o || ok) best = { ok, extra: !ok && extra > top * T.tell ? ex : 0, low: low / top, ex: extra / top, m: ex, o, lack: low < top * T.weak && share ? val.indexOf(Math.min(...val)) : -1 };
       if (ok) break;
     }
     return (this.last = best);
+  }
+
+  /** Etwas mit angehobenen Tiefen ausführen, danach ist alles wie vorher */
+  _lifted(fn) {
+    const { mag, before, held } = this, G = (this.gain ||= Float32Array.from({ length: BINS }, (_, k) => Math.min(T.liftMax, Math.sqrt(1 + (T.lift / Math.max(40, (k * this.sr) / FFT_N)) ** 4)))), up = (x, to) => { for (let k = 0; k < BINS; k++) to[k] = x[k] * G[k]; return to; };
+    this.mag = up(mag, (this.magL ||= new Float32Array(BINS)));
+    if (before) { if (this.fromL !== before) { this.beforeL = up(before, new Float32Array(BINS)); this.heldL = this.unmix.run(this.beforeL); this.fromL = before; } this.before = this.beforeL; this.held = this.heldL; }
+    fn(); this.mag = mag; this.before = before; this.held = held;
+  }
+
+  /** Der Ton im Griff, der am ehesten fehlt: { z: wie sicher, i: welcher }. Vergleicht seine Teiltöne mit den Nachbarteiltönen des tieferen Tons, in dem er sich verstecken könnte */
+  _gap(set) {
+    const { diff, mag, fit } = this, line = (X, m) => Array.from({ length: 12 }, (_, q) => { const h = q + 1, k = (midiHz(m) * h * Math.sqrt(1 + .0004 * h * h) * FFT_N) / this.sr; if (k > 850) return 0; const w = 1 + k * .004; let v = 0; for (let b = Math.round(k - w); b <= k + w; b++) v = Math.max(v, X[b] || 0); return v; });
+    const D = set.map((m) => line(diff, m)), val = set.map((m) => (m < LOW || m > HIGH ? 0 : fit[m - LOW])), top = Math.max(...val) || 1, peak = Math.max(...D.map((x) => Math.max(x[0], x[1], x[2]))), rg = this.ring.map((r) => r.m);
+    let best = { z: -99, i: 0 }; this.seen = [];
+    set.forEach((m, i) => {
+      const c = {}; let h0 = 99;
+      set.forEach((b, j) => {
+        const h = HARM[m - b]; if (!h) return; h0 = Math.min(h0, h);
+        const A = D[j], free = (n) => { if (n % h === 0) return false; const f = b + 12 * Math.log2(n); for (let k = 0; k < set.length; k++) { if (k === i || k === j) continue; for (let q = 1; q < 9; q++) if (Math.abs(f - set[k] - 12 * Math.log2(q)) <= .6) return false; } return A[n - 1] > 0; };
+        for (let r = 1; r < 4; r++) {
+          const n = h * r; if (n > 12 || A[n - 1] <= 0) continue; const pts = [];
+          for (let k = n - 1; k > 0; k--) if (free(k)) { pts.push(ln(A[k - 1])); break; }
+          for (let k = n + 1; k < 13; k++) if (free(k)) { pts.push(ln(A[k - 1])); break; }
+          if (pts.length) c[r] = Math.min(c[r] ?? 9, ln(A[n - 1]) - pts.reduce((a, x) => a + x, 0) / pts.length);
+        }
+      });
+      const cs = Object.values(c), cov = cs.length ? 1 : 0, own = clip(ln(Math.max(D[i][0], D[i][1], D[i][2])) - ln(peak), -6, 0), v = val[i] > 0 ? clip(ln(val[i] / top), -5, 0) : -5, full = line(mag, m), fresh = [0, 1, 2].map((k) => (full[k] > 0 ? clip(ln(D[i][k]) - ln(full[k]), -4, 0) : 0));
+      const again = rg.includes(m) ? 1 : 0, over = rg.some((r) => HARM[r - m] || HARM[m - r]) ? 1 : 0, H = h0 > 90 ? 0 : h0;
+      const f = [1, cov, v, v * cov, own, own * cov, ...[1, 2, 3].map((r) => clip(c[r] ?? 0, -3, 3)), cov ? clip(Math.max(...cs), -3, 3) : 0, ...fresh, again, over, again * fresh[0], over * fresh[0], H === 2 ? 1 : 0, H === 3 ? 1 : 0, H >= 4 ? 1 : 0, (m - 60) / 12];
+      this.seen.push(f); const z = f.reduce((a, x, k) => a + x * GAP[k], 0); if (z > best.z) best = { z, i };
+    });
+    return best;
   }
 
   // Anschlag: Pegelsprung oder viele neue Teiltöne zwischen 80 und 2200 Hz.

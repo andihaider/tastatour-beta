@@ -153,6 +153,8 @@ export class Player {
     input.expect(e.notes.map((n) => n.midi), {
       keep: this.o.duo, hit: (t, src, vel) => { this.touch(e, vel); this.advance(t); },
       part: (m) => { this.half(e, m); this.keys.flash(m, 'ok', 500); },
+      // Kein Fehler: Vielleicht wurde der Ton gespielt und nur überhört
+      missing: (m) => { this.hint(e, `Das ${nameOf(m)} höre ich nicht. Alle zusammen, das ${nameOf(m)} etwas fester.`); this.keys.map.get(m)?.classList.add('seek'); },
       wrong: (m) => { this.blame(e, m); this.err(e); this.slip(e, m); this.keys.flash(m, 'bad', 450); this.hint(e, `Das war ${nameOf(m)}. Gesucht: ${this.label(e)}`); e.notes.forEach((n) => this.keys.map.get(n.midi)?.classList.add('seek')); },
     });
   }
